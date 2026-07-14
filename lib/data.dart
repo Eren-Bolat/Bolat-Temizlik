@@ -3,45 +3,72 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
-const String islemDepoDosyaAdi = 'islemler.json';
+const String dataFileName = 'data.json';
 
-Future<File> getDepoDosya() async {
-  final dizin = await getApplicationDocumentsDirectory();
-  return File('${dizin.path}/$islemDepoDosyaAdi');
+Future<File> get _localFile async {
+  final directory = await getApplicationDocumentsDirectory();
+  return File('${directory.path}/$dataFileName');
 }
 
-// Global veri listemiz ve kategorilerimiz
+// Global data lists
 List<Islem> islemler = [];
-List<String> kategoriler = ['Cam Temizliği', 'Koltuk Yıkama', 'Daire Temizlik'];
+List<String> kategoriler = [];
 
-Future<void> loadIslemler() async {
-  final dosya = await getDepoDosya();
-  if (!await dosya.exists()) {
+// Default categories if no file exists
+final List<String> _defaultKategoriler = [
+  'Cam Temizliği',
+  'Koltuk Yıkama',
+  'Daire Temizlik'
+];
+
+Future<void> loadData() async {
+  try {
+    final file = await _localFile;
+
+    if (!await file.exists()) {
+      islemler = [];
+      kategoriler = List.from(_defaultKategoriler);
+      await saveData();
+      return;
+    }
+
+    final content = await file.readAsString();
+    if (content.trim().isEmpty) {
+      islemler = [];
+      kategoriler = List.from(_defaultKategoriler);
+      return;
+    }
+
+    final data = jsonDecode(content) as Map<String, dynamic>;
+
+    if (data['kategoriler'] != null) {
+      kategoriler = List<String>.from(data['kategoriler'] as List);
+    } else {
+      kategoriler = List.from(_defaultKategoriler);
+    }
+
+    if (data['islemler'] != null) {
+      islemler = (data['islemler'] as List)
+          .map((item) => Islem.fromJson(Map<String, dynamic>.from(item as Map)))
+          .toList();
+    } else {
+      islemler = [];
+    }
+  } catch (e) {
+    // In case of error, load default data
     islemler = [];
-    return;
+    kategoriler = List.from(_defaultKategoriler);
   }
-
-  final icerik = await dosya.readAsString();
-  if (icerik.trim().isEmpty) {
-    islemler = [];
-    return;
-  }
-
-  final decoded = jsonDecode(icerik);
-  if (decoded is! List) {
-    islemler = [];
-    return;
-  }
-
-  islemler = decoded
-      .map((item) => Islem.fromJson(Map<String, dynamic>.from(item as Map)))
-      .toList();
 }
 
-Future<void> saveIslemler() async {
-  final dosya = await getDepoDosya();
-  final sayfa = jsonEncode(islemler.map((islem) => islem.toJson()).toList());
-  await dosya.writeAsString(sayfa, flush: true);
+Future<void> saveData() async {
+  final file = await _localFile;
+  final data = {
+    'kategoriler': kategoriler,
+    'islemler': islemler.map((islem) => islem.toJson()).toList(),
+  };
+  final encodedData = jsonEncode(data);
+  await file.writeAsString(encodedData, flush: true);
 }
 
 class Islem {

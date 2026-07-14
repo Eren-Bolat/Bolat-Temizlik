@@ -3,12 +3,13 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart';
 
 import 'data.dart';
+import 'kategori_yonetim.dart';
 import 'screens.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   Intl.defaultLocale = 'tr_TR';
-  await loadIslemler();
+  await loadData();
   runApp(const TemizlikApp());
 }
 
@@ -79,6 +80,14 @@ class _AnaSayfaState extends State<AnaSayfa> {
     }
   }
 
+  void _kategoriYonetimSayfasiniAc() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const KategoriYonetimSayfasi()),
+    );
+    setState(() {});
+  }
+
   Widget _sayfaGetir() {
     switch (_seciliSekme) {
       case 0:
@@ -89,9 +98,9 @@ class _AnaSayfaState extends State<AnaSayfa> {
           onNew: (tarih) => _kayitDialogGoster(tarih: tarih),
         );
       case 1:
-        return TabloEkrani(aramaMetni: _aramaMetni, filtreTarihi: _filtreTarihi, onEdit: _kayitDialogGoster);
+        return KategorikOzetEkrani(aramaMetni: _aramaMetni, filtreTarihi: _filtreTarihi, onEdit: _kayitDialogGoster);
       case 2:
-        return OzetEkrani(aramaMetni: _aramaMetni, filtreTarihi: _filtreTarihi);
+        return OzetEkrani(aramaMetni: _aramaMetni, filtreTarihi: _filtreTarihi, onEdit: _kayitDialogGoster);
       default:
         return const SizedBox();
     }
@@ -139,10 +148,24 @@ class _AnaSayfaState extends State<AnaSayfa> {
                 if (!_aramaAktif) _aramaMetni = '';
               });
             },
-          )
+          ),
+          PopupMenuButton<String>(
+            onSelected: (value) {
+              if (value == 'kategoriler') {
+                _kategoriYonetimSayfasiniAc();
+              }
+            },
+            itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+              const PopupMenuItem<String>(
+                value: 'kategoriler',
+                child: Text('Kategorileri Yönet'),
+              ),
+            ],
+          ),
         ],
       ),
       body: _sayfaGetir(),
+
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _seciliSekme,
         onTap: (index) => setState(() => _seciliSekme = index),

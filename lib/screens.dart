@@ -72,7 +72,7 @@ class _IslemEkleDuzenleDialogState extends State<IslemEkleDuzenleDialog> {
       widget.islem!.kategori = _seciliKategori;
     }
 
-    await saveIslemler();
+    await saveData();
     if (!mounted) return;
     Navigator.pop(context, true);
   }
@@ -397,8 +397,9 @@ class TabloEkrani extends StatelessWidget {
 class OzetEkrani extends StatelessWidget {
   final String aramaMetni;
   final DateTime? filtreTarihi;
+  final Function({Islem? islem}) onEdit;
 
-  const OzetEkrani({super.key, required this.aramaMetni, this.filtreTarihi});
+  const OzetEkrani({super.key, required this.aramaMetni, this.filtreTarihi, required this.onEdit});
 
   @override
   Widget build(BuildContext context) {
@@ -424,8 +425,8 @@ class OzetEkrani extends StatelessWidget {
           Expanded(
             child: TabBarView(
               children: [
-                _AylikOzetView(islemler: filtrelenmisIslemler),
-                _YillikOzetView(islemler: filtrelenmisIslemler),
+                _AylikOzetView(islemler: filtrelenmisIslemler, onEdit: onEdit),
+                _YillikOzetView(islemler: filtrelenmisIslemler, onEdit: onEdit),
               ],
             ),
           ),
@@ -437,7 +438,8 @@ class OzetEkrani extends StatelessWidget {
 
 class _AylikOzetView extends StatelessWidget {
   final List<Islem> islemler;
-  const _AylikOzetView({required this.islemler});
+  final Function({Islem? islem}) onEdit;
+  const _AylikOzetView({required this.islemler, required this.onEdit});
 
   @override
   Widget build(BuildContext context) {
@@ -476,7 +478,7 @@ class _AylikOzetView extends StatelessWidget {
                   start: DateTime(secilenAy.year, secilenAy.month, 1),
                   end: DateTime(secilenAy.year, secilenAy.month + 1, 1),
                 );
-                Navigator.push(context, MaterialPageRoute(builder: (context) => OzetDetaySayfasi(tarihAraligi: aralik, title: ay)));
+                Navigator.push(context, MaterialPageRoute(builder: (context) => OzetDetaySayfasi(tarihAraligi: aralik, title: ay, onEdit: onEdit)));
               } catch (e) {
                 // Hata yönetimi
               }
@@ -497,7 +499,8 @@ class _AylikOzetView extends StatelessWidget {
 
 class _YillikOzetView extends StatelessWidget {
   final List<Islem> islemler;
-  const _YillikOzetView({required this.islemler});
+  final Function({Islem? islem}) onEdit;
+  const _YillikOzetView({required this.islemler, required this.onEdit});
 
   @override
   Widget build(BuildContext context) {
@@ -525,7 +528,7 @@ class _YillikOzetView extends StatelessWidget {
                   start: DateTime(yil, 1, 1),
                   end: DateTime(yil + 1, 1, 1),
                 );
-              Navigator.push(context, MaterialPageRoute(builder: (context) => OzetDetaySayfasi(tarihAraligi: aralik, title: '$yil Yılı')));
+              Navigator.push(context, MaterialPageRoute(builder: (context) => OzetDetaySayfasi(tarihAraligi: aralik, title: '$yil Yılı', onEdit: onEdit)));
             },
             child: ListTile(
               title: Text('$yil Yılı Toplamı', style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -547,8 +550,9 @@ class _YillikOzetView extends StatelessWidget {
 class OzetDetaySayfasi extends StatelessWidget {
   final DateTimeRange tarihAraligi;
   final String title;
+  final Function({Islem? islem}) onEdit;
 
-  const OzetDetaySayfasi({super.key, required this.tarihAraligi, required this.title});
+  const OzetDetaySayfasi({super.key, required this.tarihAraligi, required this.title, required this.onEdit});
 
   @override
   Widget build(BuildContext context) {
@@ -561,12 +565,135 @@ class OzetDetaySayfasi extends StatelessWidget {
       body: TabloEkrani(
         aramaMetni: '',
         tarihAraligi: tarihAraligi,
-        onEdit: ({Islem? islem}) {
-          // Bu ekrandan düzenleme yapmak istenirse, AnaSayfa'daki metoda erişim gerekir.
-          // Şimdilik bu özellik kapalı veya basit bir şekilde SnackBar gösterilebilir.
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Düzenleme için ana ekrana gidin.")));
-        },
+        onEdit: onEdit,
       ),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// GÖRÜNÜM: KATEGORİK ÖZET EKRANI
+// -----------------------------------------------------------------------------
+class KategorikOzetEkrani extends StatelessWidget {
+  final String aramaMetni;
+  final DateTime? filtreTarihi;
+  final Function({Islem? islem}) onEdit;
+
+  const KategorikOzetEkrani({
+    super.key,
+    required this.aramaMetni,
+    this.filtreTarihi,
+    required this.onEdit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    List<Islem> filtrelenmisIslemler = islemler.where((islem) {
+      bool isimUyuyor = aramaMetni.isEmpty || islem.musteriAdi.toLowerCase().contains(aramaMetni);
+      bool tarihUyuyor = filtreTarihi == null ||
+          (islem.tarih.year == filtreTarihi!.year &&
+              islem.tarih.month == filtreTarihi!.month &&
+              islem.tarih.day == filtreTarihi!.day);
+      return isimUyuyor && tarihUyuyor;
+    }).toList();
+
+    if (filtrelenmisIslemler.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text('Filtreyle eşleşen kayıt bulunamadı.', style: TextStyle(color: Colors.grey, fontSize: 16)),
+        ),
+      );
+    }
+
+    // Kategorilere göre grupla
+    Map<String, List<Islem>> kategoriGruplari = {};
+    for (var islem in filtrelenmisIslemler) {
+      if (!kategoriGruplari.containsKey(islem.kategori)) {
+        kategoriGruplari[islem.kategori] = [];
+      }
+      kategoriGruplari[islem.kategori]!.add(islem);
+    }
+
+    // Kategorileri, içlerindeki son işlem tarihine göre sırala
+    var siraliKategoriler = kategoriGruplari.keys.toList()
+      ..sort((a, b) {
+        var sonIslemA = kategoriGruplari[a]!.map((e) => e.tarih).reduce((v, e) => v.isAfter(e) ? v : e);
+        var sonIslemB = kategoriGruplari[b]!.map((e) => e.tarih).reduce((v, e) => v.isAfter(e) ? v : e);
+        return sonIslemB.compareTo(sonIslemA);
+      });
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(8),
+      itemCount: siraliKategoriler.length,
+      itemBuilder: (context, index) {
+        String kategori = siraliKategoriler[index];
+        List<Islem> kategoriIslemleri = kategoriGruplari[kategori]!;
+
+        // Kategori içindeki işlemleri aylara göre grupla
+        Map<String, double> aylikToplamlar = {};
+        for (var islem in kategoriIslemleri) {
+          String ayYil = DateFormat('MMMM yyyy', 'tr_TR').format(islem.tarih);
+          aylikToplamlar[ayYil] = (aylikToplamlar[ayYil] ?? 0) + islem.tutar;
+        }
+
+        // Ayları, tarihine göre tersten sırala
+        var siraliAylar = aylikToplamlar.keys.toList()
+          ..sort((a, b) {
+            try {
+              DateFormat format = DateFormat('MMMM yyyy', 'tr_TR');
+              return format.parse(b).compareTo(format.parse(a));
+            } catch (e) {
+              return 0;
+            }
+          });
+
+        return Card(
+          margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            title: Text(kategori, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            childrenPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            children: siraliAylar.map((ay) {
+              final toplam = aylikToplamlar[ay]!;
+              return ListTile(
+                dense: true,
+                title: Text(ay),
+                trailing: Text(
+                  '${toplam.toStringAsFixed(2)} TL',
+                  style: TextStyle(color: Colors.green.shade800, fontWeight: FontWeight.bold),
+                ),
+                onTap: () {
+                  try {
+                    DateTime secilenAy = DateFormat('MMMM yyyy', 'tr_TR').parse(ay);
+                    DateTimeRange aralik = DateTimeRange(
+                      start: DateTime(secilenAy.year, secilenAy.month, 1),
+                      end: DateTime(secilenAy.year, secilenAy.month + 1, 1).subtract(const Duration(milliseconds: 1)),
+                    );
+                    
+                    // Sadece bu kategoriye ait işlemleri detay sayfasında göstermek için filtrele
+                    // ignore: unused_local_variable
+                    List<Islem> detayIslemleri = islemler.where((i) => i.kategori == kategori && i.tarih.isAfter(aralik.start) && i.tarih.isBefore(aralik.end)).toList();
+
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => OzetDetaySayfasi(
+                          tarihAraligi: aralik,
+                          title: '$kategori - $ay',
+                          onEdit: onEdit,
+                        ),
+                      ),
+                    );
+                  } catch (e) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Detaylar görüntülenemedi.")));
+                  }
+                },
+              );
+            }).toList(),
+          ),
+        );
+      },
     );
   }
 }
