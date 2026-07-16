@@ -19,7 +19,7 @@ class TemizlikApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'İş Takip',
+      title: 'Bolat Temizlik',
       debugShowCheckedModeBanner: false,
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
@@ -127,7 +127,7 @@ class _AnaSayfaState extends State<AnaSayfa> {
                   });
                 },
               )
-            : const Text('İş Takip', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+            : const Text('Bolat Temizlik', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
         actions: [
           if (_filtreTarihi != null)
             IconButton(
