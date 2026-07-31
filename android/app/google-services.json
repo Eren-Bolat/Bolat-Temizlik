@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "673906763317",
+    "firebase_url": "https://bolattemizlik-default-rtdb.europe-west1.firebasedatabase.app",
+    "project_id": "bolattemizlik",
+    "storage_bucket": "bolattemizlik.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:673906763317:android:e10402f3c7e2c2ef62f37c",
+        "android_client_info": {
+          "package_name": "com.example.temizlik_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBEAiyrFr5CpsGqyhkWzW7zNiOqEFfjHKs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

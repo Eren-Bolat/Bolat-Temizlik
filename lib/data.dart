@@ -1,14 +1,5 @@
 import 'dart:convert';
-import 'dart:io';
-
-import 'package:path_provider/path_provider.dart';
-
-const String dataFileName = 'data.json';
-
-Future<File> get _localFile async {
-  final directory = await getApplicationDocumentsDirectory();
-  return File('${directory.path}/$dataFileName');
-}
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 // Global data lists
 List<Islem> islemler = [];
@@ -23,23 +14,19 @@ final List<String> _defaultKategoriler = [
 
 Future<void> loadData() async {
   try {
-    final file = await _localFile;
+    // Enable offline persistence
+    FirebaseFirestore.instance.settings = const Settings(persistenceEnabled: true);
 
-    if (!await file.exists()) {
+    final docSnapshot = await FirebaseFirestore.instance.collection('app_data').doc('main').get();
+
+    if (!docSnapshot.exists) {
       islemler = [];
       kategoriler = List.from(_defaultKategoriler);
       await saveData();
       return;
     }
 
-    final content = await file.readAsString();
-    if (content.trim().isEmpty) {
-      islemler = [];
-      kategoriler = List.from(_defaultKategoriler);
-      return;
-    }
-
-    final data = jsonDecode(content) as Map<String, dynamic>;
+    final data = docSnapshot.data() as Map<String, dynamic>;
 
     if (data['kategoriler'] != null) {
       kategoriler = List<String>.from(data['kategoriler'] as List);
@@ -55,20 +42,22 @@ Future<void> loadData() async {
       islemler = [];
     }
   } catch (e) {
-    // In case of error, load default data
+    // In case of error (e.g., total network failure on very first launch), load default data
     islemler = [];
     kategoriler = List.from(_defaultKategoriler);
   }
 }
 
 Future<void> saveData() async {
-  final file = await _localFile;
-  final data = {
-    'kategoriler': kategoriler,
-    'islemler': islemler.map((islem) => islem.toJson()).toList(),
-  };
-  final encodedData = jsonEncode(data);
-  await file.writeAsString(encodedData, flush: true);
+  try {
+    final data = {
+      'kategoriler': kategoriler,
+      'islemler': islemler.map((islem) => islem.toJson()).toList(),
+    };
+    await FirebaseFirestore.instance.collection('app_data').doc('main').set(data);
+  } catch (e) {
+    print('Error saving data to Firestore: $e');
+  }
 }
 
 // ---------------------------------------------------------------------------
