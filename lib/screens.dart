@@ -1388,7 +1388,7 @@ class OzetDetaySayfasi extends StatelessWidget {
 // =============================================================================
 // MÜŞTERİLER EKRANI - Lists unique customers
 // =============================================================================
-class MusterilerEkrani extends StatelessWidget {
+class MusterilerEkrani extends StatefulWidget {
   final String aramaMetni;
   final DateTime? filtreTarihi;
   final Function({Islem? islem}) onEdit;
@@ -1401,24 +1401,130 @@ class MusterilerEkrani extends StatelessWidget {
   });
 
   @override
+  State<MusterilerEkrani> createState() => _MusterilerEkraniState();
+}
+
+class _MusterilerEkraniState extends State<MusterilerEkrani> {
+
+  void _yeniMusteriEkle() {
+    final adController = TextEditingController();
+    final soyadController = TextEditingController();
+    final telefonController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Yeni Müşteri Ekle'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: adController,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Ad',
+                    hintText: 'Örn: Ali',
+                    prefixIcon: Icon(Icons.person),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: soyadController,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Soyad',
+                    hintText: 'Örn: Yılmaz',
+                    prefixIcon: Icon(Icons.person_outline),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: telefonController,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'Telefon Numarası',
+                    hintText: 'Örn: 0555 123 45 67',
+                    prefixIcon: Icon(Icons.phone),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('İPTAL'),
+            ),
+            ElevatedButton.icon(
+              icon: const Icon(Icons.save),
+              label: const Text('KAYDET'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryDark,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                String ad = adController.text.trim();
+                String soyad = soyadController.text.trim();
+                String telefon = telefonController.text.trim();
+
+                if (ad.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Lütfen en az bir isim girin.')),
+                  );
+                  return;
+                }
+
+                String tamAd = soyad.isNotEmpty ? '$ad $soyad' : ad;
+                
+                // Save phone number if provided
+                if (telefon.isNotEmpty) {
+                  musteriTelefonlari[tamAd.toLowerCase()] = telefon;
+                } else {
+                  // Still register the client even without phone
+                  if (!musteriTelefonlari.containsKey(tamAd.toLowerCase())) {
+                    musteriTelefonlari[tamAd.toLowerCase()] = '';
+                  }
+                }
+                saveData();
+                
+                setState(() {});
+                Navigator.pop(context);
+                
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('$tamAd müşteri olarak eklendi.')),
+                );
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // 1. Get unique customers and calculate total revenue/jobs for each
+    // 1. Get unique customers from jobs
     Map<String, Map<String, dynamic>> musteriVerileri = {};
 
     for (var islem in islemler) {
       if (islem.musteriAdi.isEmpty) continue;
       
       bool tarihUyuyor = true;
-      if (filtreTarihi != null) {
-         tarihUyuyor = islem.tarih.year == filtreTarihi!.year &&
-                       islem.tarih.month == filtreTarihi!.month &&
-                       islem.tarih.day == filtreTarihi!.day;
+      if (widget.filtreTarihi != null) {
+         tarihUyuyor = islem.tarih.year == widget.filtreTarihi!.year &&
+                       islem.tarih.month == widget.filtreTarihi!.month &&
+                       islem.tarih.day == widget.filtreTarihi!.day;
       }
       
       if (!tarihUyuyor) continue;
 
       String nameLower = islem.musteriAdi.toLowerCase();
-      if (aramaMetni.isNotEmpty && !nameLower.contains(aramaMetni)) continue;
+      if (widget.aramaMetni.isNotEmpty && !nameLower.contains(widget.aramaMetni)) continue;
 
       if (!musteriVerileri.containsKey(nameLower)) {
         musteriVerileri[nameLower] = {
@@ -1431,53 +1537,89 @@ class MusterilerEkrani extends StatelessWidget {
       musteriVerileri[nameLower]!['islemSayisi'] += 1;
     }
 
+    // 2. Also add manually created clients (from musteriTelefonlari) that don't have jobs yet
+    for (var entry in musteriTelefonlari.entries) {
+      String nameLower = entry.key;
+      if (widget.aramaMetni.isNotEmpty && !nameLower.contains(widget.aramaMetni)) continue;
+      if (!musteriVerileri.containsKey(nameLower)) {
+        // Capitalize the name properly
+        String displayName = nameLower.split(' ').map((w) {
+          if (w.isEmpty) return w;
+          return w[0].toUpperCase() + w.substring(1);
+        }).join(' ');
+        musteriVerileri[nameLower] = {
+           'orijinalAd': displayName,
+           'toplamTutar': 0.0,
+           'islemSayisi': 0,
+        };
+      }
+    }
+
     List<Map<String, dynamic>> musteriListesi = musteriVerileri.values.toList();
     // Sort alphabetically by name
     musteriListesi.sort((a, b) => (a['orijinalAd'] as String).compareTo(b['orijinalAd'] as String));
 
-    if (musteriListesi.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.people_outline, size: 64, color: Colors.grey.shade300),
-            const SizedBox(height: 16),
-            Text('Müşteri bulunamadı.', style: TextStyle(color: Colors.grey.shade500, fontSize: 16)),
-          ],
-        ),
-      );
-    }
-
-    return ListView.separated(
-      padding: const EdgeInsets.all(12),
-      itemCount: musteriListesi.length,
-      separatorBuilder: (context, index) => const Divider(height: 1, indent: 64),
-      itemBuilder: (context, index) {
-        var musteri = musteriListesi[index];
-        String ad = musteri['orijinalAd'];
-        
-        return ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          leading: CircleAvatar(
-            backgroundColor: AppColors.primaryLight.withValues(alpha: 0.15),
-            foregroundColor: AppColors.primaryDark,
-            child: Text(ad.isNotEmpty ? ad[0].toUpperCase() : '?'),
-          ),
-          title: Text(ad, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-          trailing: const Icon(Icons.chevron_right, color: Colors.grey),
-          onTap: () async {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => MusteriDetaySayfasi(
-                  musteriAdi: ad,
-                  onEdit: onEdit,
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: AppColors.primaryDark,
+        foregroundColor: Colors.white,
+        onPressed: _yeniMusteriEkle,
+        child: const Icon(Icons.person_add),
+      ),
+      body: musteriListesi.isEmpty
+        ? Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.people_outline, size: 64, color: Colors.grey.shade300),
+                const SizedBox(height: 16),
+                Text('Müşteri bulunamadı.', style: TextStyle(color: Colors.grey.shade500, fontSize: 16)),
+                const SizedBox(height: 24),
+                ElevatedButton.icon(
+                  icon: const Icon(Icons.person_add),
+                  label: const Text('Yeni Müşteri Ekle'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryDark,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: _yeniMusteriEkle,
                 ),
-              ),
-            );
-          },
-        );
-      },
+              ],
+            ),
+          )
+        : ListView.separated(
+            padding: const EdgeInsets.only(left: 12, right: 12, top: 12, bottom: 80),
+            itemCount: musteriListesi.length,
+            separatorBuilder: (context, index) => const Divider(height: 1, indent: 64),
+            itemBuilder: (context, index) {
+              var musteri = musteriListesi[index];
+              String ad = musteri['orijinalAd'];
+              
+              return ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                leading: CircleAvatar(
+                  backgroundColor: AppColors.primaryLight.withValues(alpha: 0.15),
+                  foregroundColor: AppColors.primaryDark,
+                  child: Text(ad.isNotEmpty ? ad[0].toUpperCase() : '?'),
+                ),
+                title: Text(ad, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+                onTap: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => MusteriDetaySayfasi(
+                        musteriAdi: ad,
+                        onEdit: widget.onEdit,
+                      ),
+                    ),
+                  );
+                  setState(() {});
+                },
+              );
+            },
+          ),
     );
   }
 }

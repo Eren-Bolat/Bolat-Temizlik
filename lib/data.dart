@@ -166,6 +166,41 @@ bool _isStopWord(String normWord) {
   return false;
 }
 
+/// Common Turkish first names — prevents auto-registering categories like "Ali Temizliği"
+bool _isCommonName(String normWord) {
+  const names = {
+    // Male names
+    'ali', 'mehmet', 'ahmet', 'mustafa', 'hasan', 'huseyin', 'ibrahim',
+    'ismail', 'yusuf', 'murat', 'omer', 'osman', 'kemal', 'cem', 'berk',
+    'selim', 'kadir', 'recep', 'sinan', 'onur', 'baris', 'tolga', 'ugur',
+    'gokhan', 'volkan', 'emre', 'can', 'eren', 'burak', 'serkan', 'erkan',
+    'hakan', 'orhan', 'tuncay', 'cengiz', 'ilhan', 'halil', 'adem',
+    'ramazan', 'suleyman', 'cemal', 'veli', 'bayram', 'dogan', 'engin',
+    'ferhat', 'goksel', 'hikmet', 'irfan', 'kursat', 'levent', 'mesut',
+    'necati', 'polat', 'ridvan', 'sami', 'tarik', 'ufuk', 'yakup',
+    'zafer', 'arif', 'bilal', 'cihan', 'davut', 'ekrem', 'faruk',
+    'gurkan', 'hamza', 'ilker', 'koray', 'mert', 'nihat', 'oguz',
+    'soner', 'taner', 'umut', 'vedat', 'yilmaz', 'yavuz', 'turgut',
+    'alparslan', 'atilla', 'bulent', 'cuneyt', 'deniz', 'erdem',
+    'firat', 'gorkem', 'haydar', 'iskender', 'kerem', 'metin',
+    'nejat', 'oktay', 'riza', 'sedat', 'tahir', 'utku', 'yigit',
+    // Female names
+    'fatma', 'ayse', 'emine', 'hatice', 'zeynep', 'elif', 'sultan',
+    'merve', 'aysel', 'selin', 'esra', 'pinar', 'gamze', 'derya',
+    'gizem', 'sevgi', 'sibel', 'nil', 'ece', 'eda', 'burcu', 'ebru',
+    'ceren', 'melis', 'irem', 'tugba', 'damla', 'yasemin', 'ozlem',
+    'dilek', 'gulsen', 'hulya', 'inci', 'jale', 'kubra', 'leman',
+    'mine', 'nur', 'ozge', 'perihan', 'ruya', 'serap', 'turkan',
+    'ulku', 'vildan', 'yildiz', 'zuhal', 'asli', 'banu', 'cigdem',
+    'defne', 'elvan', 'filiz', 'gonul', 'hande', 'ipek', 'kumsal',
+    'lale', 'meltem', 'nalan', 'oya', 'pembe', 'rengin', 'simge',
+    'tulin', 'umay', 'yagmur', 'zehra', 'busra', 'cansu', 'duygu',
+    'ecrin', 'fulya', 'gul', 'ilayda', 'naz', 'nazli', 'berna',
+    'hilal', 'nergis', 'bahar', 'su', 'beril', 'ada', 'sude',
+  };
+  return names.contains(normWord);
+}
+
 /// Auto-detect category from description text by matching against known categories.
 List<String> autoDetectKategoriler(String description) {
   if (description.trim().isEmpty) return [];
@@ -339,8 +374,8 @@ List<ParsedEntry> parseLine(String line) {
           if (i > 0) {
             String newCatPrefix = words[i - 1];
             String normPrefix = normWords[i - 1];
-            // Don't use prefix if it's a stop word itself (e.g. "temiz" before "yıkama")
-            if (_isStopWord(normPrefix) || normPrefix.length < 3) {
+            // Don't use prefix if it's a person's name, a stop word, or too short
+            if (_isCommonName(normPrefix) || _isStopWord(normPrefix) || normPrefix.length < 3) {
               tekilKategori = _capitalizeWords(words[i]);
             } else if (normPrefix.endsWith('ci') || normPrefix.endsWith('cu')) {
               tekilKategori = _capitalizeWords(words[i]);
