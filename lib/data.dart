@@ -159,7 +159,9 @@ String _capitalizeWords(String text) {
 bool _isStopWord(String normWord) {
   List<String> stopWords = ['temizlik', 'temizligi', 'yikama', 'bakim', 'ilaclama', 'temizleme'];
   for (String stop in stopWords) {
-    if (normWord == stop || _isFuzzyMatch(stop, normWord)) {
+    if (normWord == stop) return true;
+    // Prevent short words (like the surname "temiz") from matching long stop words (like "temizlik")
+    if (normWord.length >= (stop.length * 0.7).ceil() && _isFuzzyMatch(stop, normWord)) {
       return true;
     }
   }
