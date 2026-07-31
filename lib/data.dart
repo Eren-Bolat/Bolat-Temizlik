@@ -123,6 +123,30 @@ bool _isFuzzyMatch(String target, String word) {
   return distance <= allowedTypos;
 }
 
+// ---------------------------------------------------------------------------
+// SYNONYM SYSTEM — words that mean the same thing
+// ---------------------------------------------------------------------------
+
+final List<List<String>> _synonymGroups = [
+  ['arac', 'araba', 'oto', 'otomobil'],  // car
+  ['ev', 'daire', 'konut'],               // house/apartment
+  ['cam', 'pencere'],                      // window/glass
+  ['tekne', 'bot', 'gemi', 'yat'],        // boat/ship
+];
+
+/// Check if two normalized words match — either by fuzzy match or by being synonyms
+bool _wordsMatch(String target, String word) {
+  // Direct fuzzy match
+  if (_isFuzzyMatch(target, word)) return true;
+  // Synonym match: check if target and word belong to the same synonym group
+  for (List<String> group in _synonymGroups) {
+    bool targetInGroup = group.any((syn) => syn == target || _isFuzzyMatch(syn, target));
+    bool wordInGroup = group.any((syn) => syn == word || _isFuzzyMatch(syn, word));
+    if (targetInGroup && wordInGroup) return true;
+  }
+  return false;
+}
+
 String _capitalizeWords(String text) {
   if (text.isEmpty) return text;
   return text.split(' ').map((word) {
@@ -133,7 +157,7 @@ String _capitalizeWords(String text) {
 
 /// Check if a normalized word is a generic "stop word" (like temizlik, yikama)
 bool _isStopWord(String normWord) {
-  List<String> stopWords = ['temizlik', 'temizligi', 'yikama', 'bakim', 'ilaclama'];
+  List<String> stopWords = ['temizlik', 'temizligi', 'yikama', 'bakim', 'ilaclama', 'temizleme'];
   for (String stop in stopWords) {
     if (normWord == stop || _isFuzzyMatch(stop, normWord)) {
       return true;
@@ -164,12 +188,12 @@ List<String> autoDetectKategoriler(String description) {
       bool found = false;
       for (String descWord in descWords) {
         if (distWord.length < 3) {
-          if (descWord == distWord) {
+          if (descWord == distWord || _wordsMatch(distWord, descWord)) {
             found = true;
             break;
           }
         } else {
-          if (descWord.length >= 3 && _isFuzzyMatch(distWord, descWord)) {
+          if (descWord.length >= 3 && _wordsMatch(distWord, descWord)) {
             found = true;
             break;
           }
@@ -185,7 +209,7 @@ List<String> autoDetectKategoriler(String description) {
 
     for (String stopWord in katWords.where((w) => _isStopWord(w))) {
       for (String descWord in descWords) {
-        if (descWord.length >= 3 && _isFuzzyMatch(stopWord, descWord)) {
+        if (descWord.length >= 3 && _wordsMatch(stopWord, descWord)) {
           score += 1;
           break;
         }
@@ -199,7 +223,7 @@ List<String> autoDetectKategoriler(String description) {
       for (String katWord in katWords) {
         if (katWord.length >= 4) {
           for (String descWord in descWords) {
-            if (descWord.length >= 4 && _isFuzzyMatch(katWord, descWord)) {
+            if (descWord.length >= 4 && _wordsMatch(katWord, descWord)) {
               genericMatched = true;
               score += 1;
               break;
@@ -214,7 +238,52 @@ List<String> autoDetectKategoriler(String description) {
   }
 
   scoredCategories.sort((a, b) => (b['score'] as int).compareTo(a['score'] as int));
-  return scoredCategories.map((e) => e['kategori'] as String).toList();
+
+  // Deduplicate: if two categories share synonymous distinguishing words
+  // (e.g. "Araç Yıkama" and "Araba Temizliği" both have araç≈araba),
+  // keep only the higher-scoring one instead of treating them as separate jobs.
+  List<Map<String, dynamic>> deduped = [];
+  for (var entry in scoredCategories) {
+    String kat = entry['kategori'] as String;
+    List<String> katDistWords = _normalizeString(kat)
+        .split(RegExp(r'\s+'))
+        .where((w) => !_isStopWord(w))
+        .toList();
+
+    bool isDuplicate = false;
+    for (int i = 0; i < deduped.length; i++) {
+      String existingKat = deduped[i]['kategori'] as String;
+      List<String> existingDistWords = _normalizeString(existingKat)
+          .split(RegExp(r'\s+'))
+          .where((w) => !_isStopWord(w))
+          .toList();
+
+      // Check if any distinguishing word from this category is synonymous
+      // with any distinguishing word from the already-kept category
+      bool sharesSynonym = false;
+      for (String w1 in katDistWords) {
+        for (String w2 in existingDistWords) {
+          if (_wordsMatch(w1, w2)) {
+            sharesSynonym = true;
+            break;
+          }
+        }
+        if (sharesSynonym) break;
+      }
+
+      if (sharesSynonym) {
+        isDuplicate = true;
+        // The existing one already has equal or higher score (list is sorted)
+        break;
+      }
+    }
+
+    if (!isDuplicate) {
+      deduped.add(entry);
+    }
+  }
+
+  return deduped.map((e) => e['kategori'] as String).toList();
 }
 
 // ---------------------------------------------------------------------------
@@ -255,21 +324,28 @@ List<ParsedEntry> parseLine(String line) {
   // 3. Auto-register logic if no category found
   if (bulunanKategoriler.isEmpty) {
     String normRemaining = _normalizeString(remaining);
-    List<String> triggerWords = ['temizlik', 'temizligi', 'yikama', 'bakim', 'ilaclama'];
+    List<String> triggerWords = ['temizlik', 'temizligi', 'yikama', 'bakim', 'ilaclama', 'temizleme'];
     List<String> words = remaining.split(RegExp(r'\s+'));
     List<String> normWords = normRemaining.split(RegExp(r'\s+'));
 
     for (int i = 0; i < normWords.length; i++) {
       String word = normWords[i];
       for (String trigger in triggerWords) {
-        if (word.length >= 5 && _isFuzzyMatch(trigger, word)) {
+        // Require word length to be at least 70% of trigger length to prevent
+        // truncated words like "temiz" from matching "temizlik"
+        if (word.length >= 5 && 
+            word.length >= (trigger.length * 0.7).ceil() &&
+            _isFuzzyMatch(trigger, word)) {
           if (i > 0) {
             String newCatPrefix = words[i - 1];
             String normPrefix = normWords[i - 1];
-            if (normPrefix.endsWith('ci') || normPrefix.endsWith('cu')) {
+            // Don't use prefix if it's a stop word itself (e.g. "temiz" before "yıkama")
+            if (_isStopWord(normPrefix) || normPrefix.length < 3) {
+              tekilKategori = _capitalizeWords(words[i]);
+            } else if (normPrefix.endsWith('ci') || normPrefix.endsWith('cu')) {
               tekilKategori = _capitalizeWords(words[i]);
             } else {
-              String suffix = (trigger == 'temizligi' || trigger == 'temizlik') ? 'Temizliği' : 
+              String suffix = (trigger == 'temizligi' || trigger == 'temizlik' || trigger == 'temizleme') ? 'Temizliği' : 
                               (trigger == 'yikama') ? 'Yıkama' : 
                               (trigger == 'bakim') ? 'Bakım' : 'İlaçlama';
               tekilKategori = _capitalizeWords('$newCatPrefix $suffix');
@@ -294,13 +370,17 @@ List<ParsedEntry> parseLine(String line) {
   musteriWords.removeWhere((w) {
     String normW = _normalizeString(w);
     if (normW == 've' || normW == 'ile' || normW == 'veya') return true;
+    // Remove standalone stop words (temizlik, yıkama, etc.) from customer name
+    if (normW.length >= 3 && _isStopWord(normW)) return true;
     for (String kat in bulunanKategoriler) {
        List<String> katWords = _normalizeString(kat).split(' ');
        for (String kWord in katWords) {
          if (kWord.length < 3) {
-           if (normW == kWord) return true;
+           if (normW == kWord || _wordsMatch(kWord, normW)) return true;
          } else {
-           if (normW.length >= 3 && _isFuzzyMatch(kWord, normW)) return true;
+           // Use _wordsMatch so synonyms like "araba" are removed
+           // when matched category is "Araç Yıkama"
+           if (normW.length >= 3 && _wordsMatch(kWord, normW)) return true;
          }
        }
     }

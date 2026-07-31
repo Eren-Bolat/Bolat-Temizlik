@@ -80,6 +80,51 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  Future<void> _resetPassword() async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty) {
+      setState(() {
+        _errorMessage = 'Lütfen şifre sıfırlama bağlantısı için e-posta adresinizi girin.';
+      });
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+      setState(() {
+        _errorMessage = 'Şifre sıfırlama bağlantısı e-posta adresinize gönderildi.';
+      });
+    } on FirebaseAuthException catch (e) {
+      setState(() {
+        switch (e.code) {
+          case 'user-not-found':
+            _errorMessage = 'Bu e-posta adresiyle kayıtlı bir kullanıcı bulunamadı.';
+            break;
+          case 'invalid-email':
+            _errorMessage = 'Geçersiz bir e-posta adresi girdiniz.';
+            break;
+          default:
+            _errorMessage = 'Bir hata oluştu: ${e.message}';
+        }
+      });
+    } catch (e) {
+      setState(() {
+        _errorMessage = 'Bilinmeyen bir hata oluştu.';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
   @override
   void dispose() {
     _emailController.dispose();
@@ -211,7 +256,24 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                       ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
+
+              // Forgot Password Button
+              if (_isLogin)
+                TextButton(
+                  onPressed: _isLoading ? null : _resetPassword,
+                  child: const Text(
+                    'Şifremi Unuttum',
+                    style: TextStyle(
+                      color: AppColors.primaryLight,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      decoration: TextDecoration.underline,
+                      decorationColor: AppColors.primaryLight,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 8),
 
               // Toggle Login/Signup
               TextButton(
