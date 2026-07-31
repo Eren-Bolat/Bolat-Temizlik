@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'data.dart';
 import 'theme.dart';
@@ -534,6 +534,9 @@ class _GunKarti extends StatelessWidget {
 // =============================================================================
 // KATEGORIK OZET EKRANI — Records grouped by auto-detected category
 // =============================================================================
+// =============================================================================
+// KATEGORIK OZET EKRANI — Records grouped by auto-detected category
+// =============================================================================
 class KategorikOzetEkrani extends StatelessWidget {
   final String aramaMetni;
   final DateTime? filtreTarihi;
@@ -545,6 +548,18 @@ class KategorikOzetEkrani extends StatelessWidget {
     this.filtreTarihi,
     required this.onEdit,
   });
+
+  IconData _getKategoriIcon(String kategori) {
+    String lower = kategori.toLowerCase();
+    if (lower.contains('cam')) return Icons.cleaning_services_rounded;
+    if (lower.contains('koltuk') || lower.contains('yatak')) return Icons.chair_rounded;
+    if (lower.contains('daire') || lower.contains('ev')) return Icons.home_rounded;
+    if (lower.contains('tekne')) return Icons.directions_boat_rounded;
+    if (lower.contains('yıkama') || lower.contains('yikama')) return Icons.water_drop_rounded;
+    if (lower.contains('ilaçlama') || lower.contains('ilaclama')) return Icons.bug_report_rounded;
+    if (lower.contains('bakım') || lower.contains('bakim')) return Icons.build_rounded;
+    return Icons.category_rounded;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -574,12 +589,14 @@ class KategorikOzetEkrani extends StatelessWidget {
 
     // Group by category (entries with no category go under "Diğer")
     Map<String, List<Islem>> kategoriGruplari = {};
+    double genelToplam = 0;
     for (var islem in filtrelenmisIslemler) {
       String kategori = islem.kategori.isEmpty ? 'Diğer' : islem.kategori;
       if (!kategoriGruplari.containsKey(kategori)) {
         kategoriGruplari[kategori] = [];
       }
       kategoriGruplari[kategori]!.add(islem);
+      genelToplam += islem.tutar;
     }
 
     // Sort categories by most recent entry
@@ -594,144 +611,230 @@ class KategorikOzetEkrani extends StatelessWidget {
         return sonIslemB.compareTo(sonIslemA);
       });
 
-    return ListView.builder(
-      padding: const EdgeInsets.all(10),
-      itemCount: siraliKategoriler.length,
-      itemBuilder: (context, index) {
-        String kategori = siraliKategoriler[index];
-        List<Islem> kategoriIslemleri = kategoriGruplari[kategori]!;
-
-        // Total for this category
-        double kategoriToplam =
-            kategoriIslemleri.fold(0.0, (sum, i) => sum + i.tutar);
-
-        // Group by month within category
-        Map<String, double> aylikToplamlar = {};
-        Map<String, int> aylikSayilar = {};
-        for (var islem in kategoriIslemleri) {
-          String ayYil = DateFormat('MMMM yyyy', 'tr_TR').format(islem.tarih);
-          aylikToplamlar[ayYil] = (aylikToplamlar[ayYil] ?? 0) + islem.tutar;
-          aylikSayilar[ayYil] = (aylikSayilar[ayYil] ?? 0) + 1;
-        }
-
-        var siraliAylar = aylikToplamlar.keys.toList()
-          ..sort((a, b) {
-            try {
-              DateFormat format = DateFormat('MMMM yyyy', 'tr_TR');
-              return format.parse(b).compareTo(format.parse(a));
-            } catch (e) {
-              return 0;
-            }
-          });
-
-        return Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border),
-            boxShadow: const [
+    return Column(
+      children: [
+        // Summary Header
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: const BoxDecoration(
+            color: AppColors.primaryDark,
+            boxShadow: [
               BoxShadow(
                   color: AppColors.cardShadow,
                   blurRadius: 4,
-                  offset: Offset(0, 1)),
+                  offset: Offset(0, 2)),
             ],
           ),
-          clipBehavior: Clip.antiAlias,
-          child: Theme(
-            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-            child: ExpansionTile(
-              tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              title: Row(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text(kategori,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w600, fontSize: 15)),
-                  ),
-                  Text(
-                    '${kategoriToplam.toStringAsFixed(0)} ₺',
-                    style: const TextStyle(
-                        color: AppColors.success,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15),
-                  ),
+                  const Text('Toplam Kayıt',
+                      style: TextStyle(color: Colors.white70, fontSize: 13)),
+                  const SizedBox(height: 4),
+                  Text('${filtrelenmisIslemler.length} İşlem',
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold)),
                 ],
               ),
-              subtitle: Text(
-                '${kategoriIslemleri.length} kayıt',
-                style: const TextStyle(
-                    color: AppColors.textSecondary, fontSize: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.success.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.success.withValues(alpha: 0.3)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    const Text('Genel Toplam',
+                        style: TextStyle(
+                            color: Color(0xFF81C784),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500)),
+                    Text(
+                      '${genelToplam.toStringAsFixed(0)} ₺',
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
               ),
-              childrenPadding:
-                  const EdgeInsets.only(left: 16, right: 16, bottom: 8),
-              children: siraliAylar.map((ay) {
-                final toplam = aylikToplamlar[ay]!;
-                final sayi = aylikSayilar[ay]!;
-                return InkWell(
-                  onTap: () {
-                    try {
-                      DateTime secilenAy =
-                          DateFormat('MMMM yyyy', 'tr_TR').parse(ay);
-                      DateTimeRange aralik = DateTimeRange(
-                        start: DateTime(secilenAy.year, secilenAy.month, 1),
-                        end: DateTime(secilenAy.year, secilenAy.month + 1, 1)
-                            .subtract(const Duration(milliseconds: 1)),
-                      );
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => OzetDetaySayfasi(
-                            tarihAraligi: aralik,
-                            title: '$kategori — $ay',
-                            onEdit: onEdit,
-                          ),
-                        ),
-                      );
-                    } catch (e) {
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                          content: Text('Detaylar görüntülenemedi.')));
-                    }
-                  },
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-                    child: Row(
+            ],
+          ),
+        ),
+        // List of Categories
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.all(12),
+            itemCount: siraliKategoriler.length,
+            itemBuilder: (context, index) {
+              String kategori = siraliKategoriler[index];
+              List<Islem> kategoriIslemleri = kategoriGruplari[kategori]!;
+              double kategoriToplam =
+                  kategoriIslemleri.fold(0.0, (sum, i) => sum + i.tutar);
+
+              // Group by month within category
+              Map<String, double> aylikToplamlar = {};
+              Map<String, int> aylikSayilar = {};
+              for (var islem in kategoriIslemleri) {
+                String ayYil = DateFormat('MMMM yyyy', 'tr_TR').format(islem.tarih);
+                aylikToplamlar[ayYil] = (aylikToplamlar[ayYil] ?? 0) + islem.tutar;
+                aylikSayilar[ayYil] = (aylikSayilar[ayYil] ?? 0) + 1;
+              }
+
+              var siraliAylar = aylikToplamlar.keys.toList()
+                ..sort((a, b) {
+                  try {
+                    DateFormat format = DateFormat('MMMM yyyy', 'tr_TR');
+                    return format.parse(b).compareTo(format.parse(a));
+                  } catch (e) {
+                    return 0;
+                  }
+                });
+
+              return Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.border),
+                  boxShadow: const [
+                    BoxShadow(
+                        color: AppColors.cardShadow,
+                        blurRadius: 4,
+                        offset: Offset(0, 1)),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Theme(
+                  data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                  child: ExpansionTile(
+                    tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    leading: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryLight.withValues(alpha: 0.1),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(_getKategoriIcon(kategori),
+                          color: AppColors.primary, size: 24),
+                    ),
+                    title: Row(
                       children: [
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(ay,
-                                  style: const TextStyle(
-                                      fontSize: 14, fontWeight: FontWeight.w500)),
-                              Text('$sayi kayıt',
-                                  style: const TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.textSecondary)),
-                            ],
-                          ),
+                          child: Text(kategori,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 16)),
                         ),
                         Text(
-                          '${toplam.toStringAsFixed(0)} ₺',
+                          '${kategoriToplam.toStringAsFixed(0)} ₺',
                           style: const TextStyle(
                               color: AppColors.success,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14),
+                              fontWeight: FontWeight.w900,
+                              fontSize: 16),
                         ),
-                        const SizedBox(width: 4),
-                        Icon(Icons.chevron_right_rounded,
-                            size: 20, color: Colors.grey.shade400),
                       ],
                     ),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        '${kategoriIslemleri.length} işlem',
+                        style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                    childrenPadding:
+                        const EdgeInsets.only(left: 16, right: 16, bottom: 12),
+                    children: siraliAylar.map((ay) {
+                      final toplam = aylikToplamlar[ay]!;
+                      final sayi = aylikSayilar[ay]!;
+                      return Container(
+                        margin: const EdgeInsets.only(top: 6),
+                        decoration: BoxDecoration(
+                          color: AppColors.background,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: InkWell(
+                          onTap: () {
+                            try {
+                              DateTime secilenAy =
+                                  DateFormat('MMMM yyyy', 'tr_TR').parse(ay);
+                              DateTimeRange aralik = DateTimeRange(
+                                start: DateTime(secilenAy.year, secilenAy.month, 1),
+                                end: DateTime(secilenAy.year, secilenAy.month + 1, 1)
+                                    .subtract(const Duration(milliseconds: 1)),
+                              );
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => OzetDetaySayfasi(
+                                    tarihAraligi: aralik,
+                                    title: '$kategori — $ay',
+                                    onEdit: onEdit,
+                                  ),
+                                ),
+                              );
+                            } catch (e) {
+                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                                  content: Text('Detaylar görüntülenemedi.')));
+                            }
+                          },
+                          borderRadius: BorderRadius.circular(10),
+                          child: Padding(
+                            padding:
+                                const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(ay,
+                                          style: const TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.textPrimary)),
+                                      const SizedBox(height: 2),
+                                      Text('$sayi işlem',
+                                          style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.textSecondary,
+                                              fontWeight: FontWeight.w500)),
+                                    ],
+                                  ),
+                                ),
+                                Text(
+                                  '${toplam.toStringAsFixed(0)} ₺',
+                                  style: const TextStyle(
+                                      color: AppColors.success,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 15),
+                                ),
+                                const SizedBox(width: 8),
+                                Icon(Icons.arrow_forward_ios_rounded,
+                                    size: 14, color: Colors.grey.shade400),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
                   ),
-                );
-              }).toList(),
-            ),
+                ),
+              );
+            },
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 }
