@@ -75,6 +75,10 @@ Future<void> saveData() async {
 // STRING UTILITIES FOR SMART MATCHING
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// STRING UTILITIES FOR SMART MATCHING
+// ---------------------------------------------------------------------------
+
 String _normalizeString(String text) {
   return text.toLowerCase()
       .replaceAll('ı', 'i')
@@ -117,32 +121,71 @@ String _capitalizeWords(String text) {
   }).join(' ');
 }
 
+/// Check if a normalized word is a generic "stop word" (like temizlik, yikama)
+bool _isStopWord(String normWord) {
+  List<String> stopWords = ['temizlik', 'temizligi', 'yikama', 'bakim', 'ilaclama'];
+  for (String stop in stopWords) {
+    if (normWord == stop || _calculateLevenshteinDistance(normWord, stop) <= 1) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /// Auto-detect category from description text by matching against known categories.
-/// Returns the matching category name, or empty string if no match found.
 String autoDetectKategori(String description) {
   if (description.trim().isEmpty) return '';
 
   String descNorm = _normalizeString(description);
+  List<String> descWords = descNorm.split(RegExp(r'\s+'));
 
-  // First pass: Direct substring match on normalized text
+  // First pass: Direct exact substring match on normalized text
   for (String kategori in kategoriler) {
     if (descNorm.contains(_normalizeString(kategori))) {
       return kategori;
     }
   }
 
-  // Second pass: Fuzzy word match (Levenshtein distance <= 1 for words >= 5 chars)
-  List<String> descWords = descNorm.split(RegExp(r'\s+'));
+  // Second pass: Match DISTINGUISHING words (ignore generic words like "temizlik")
   for (String kategori in kategoriler) {
     List<String> katWords = _normalizeString(kategori).split(RegExp(r'\s+'));
-    for (String katWord in katWords) {
-      if (katWord.length >= 4) {
-        for (String descWord in descWords) {
-          if (descWord.length >= 4 && _calculateLevenshteinDistance(katWord, descWord) <= 1) {
-            return kategori;
+    List<String> distinguishingWords = katWords.where((w) => !_isStopWord(w)).toList();
+    
+    // If the category is purely generic (e.g., "Temizlik"), we must require a direct match to it
+    if (distinguishingWords.isEmpty) {
+      for (String katWord in katWords) {
+        if (katWord.length >= 4) {
+          for (String descWord in descWords) {
+            if (descWord.length >= 4 && _calculateLevenshteinDistance(katWord, descWord) <= 1) {
+              return kategori; // Matches the generic category
+            }
           }
         }
       }
+      continue;
+    }
+
+    // For categories with distinguishing words (e.g., "Daire Temizlik")
+    // ALL distinguishing words must be found in the description
+    bool allMatched = true;
+    for (String distWord in distinguishingWords) {
+      if (distWord.length < 3) continue; // Skip too short words
+      
+      bool foundThisWord = false;
+      for (String descWord in descWords) {
+        if (descWord.length >= 3 && _calculateLevenshteinDistance(distWord, descWord) <= 1) {
+          foundThisWord = true;
+          break;
+        }
+      }
+      if (!foundThisWord) {
+        allMatched = false;
+        break;
+      }
+    }
+
+    if (allMatched && distinguishingWords.isNotEmpty) {
+      return kategori;
     }
   }
 
@@ -153,7 +196,6 @@ String autoDetectKategori(String description) {
 // TEXT PARSING — Extracts structured data from a single notepad line
 // ---------------------------------------------------------------------------
 
-/// Holds the parsed result of a single notepad line.
 class ParsedEntry {
   final String musteriAdi;
   final String kategori;
@@ -162,7 +204,6 @@ class ParsedEntry {
   ParsedEntry({required this.musteriAdi, required this.kategori, required this.tutar});
 }
 
-/// Parse a single line of notepad text into structured entry data.
 ParsedEntry parseLine(String line) {
   line = line.trim();
   if (line.isEmpty) {
@@ -183,6 +224,7 @@ ParsedEntry parseLine(String line) {
 
   // 2. Detect category
   String kategori = autoDetectKategori(remaining);
+  String foundCategoryPhrase = kategori; // Used for removal later
 
   // 3. Auto-register new category if not found
   if (kategori.isEmpty) {
@@ -195,47 +237,63 @@ ParsedEntry parseLine(String line) {
       String word = normWords[i];
       for (String trigger in triggerWords) {
         if (word.length >= 5 && _calculateLevenshteinDistance(word, trigger) <= 1) {
-          // Found a trigger word! If there's a preceding word, combine them.
+          // Found a trigger word!
           if (i > 0) {
             String newCatPrefix = words[i - 1];
-            // Fix grammar like "tekne temizliği" -> "Tekne Temizliği"
-            String suffix = (trigger == 'temizligi' || trigger == 'temizlik') ? 'Temizliği' : 
-                            (trigger == 'yikama') ? 'Yıkama' : 
-                            (trigger == 'bakim') ? 'Bakım' : 'İlaçlama';
-            kategori = _capitalizeWords('$newCatPrefix $suffix');
+            String normPrefix = normWords[i - 1];
+            
+            // Check for -cı, -ci, -cu, -cü (which become ci, cu when normalized)
+            if (normPrefix.endsWith('ci') || normPrefix.endsWith('cu')) {
+              // This is a person/title (e.g. "arabacı"), skip prefix
+              kategori = _capitalizeWords(words[i]);
+              foundCategoryPhrase = words[i]; // Just remove "temizlik"
+            } else {
+              // Valid prefix
+              String suffix = (trigger == 'temizligi' || trigger == 'temizlik') ? 'Temizliği' : 
+                              (trigger == 'yikama') ? 'Yıkama' : 
+                              (trigger == 'bakim') ? 'Bakım' : 'İlaçlama';
+              kategori = _capitalizeWords('$newCatPrefix $suffix');
+              foundCategoryPhrase = '${words[i-1]} ${words[i]}'; // Remove "tekne temizliği"
+            }
           } else {
             kategori = _capitalizeWords(words[i]);
+            foundCategoryPhrase = words[i];
           }
-          // Add to global categories if it doesn't exist
+          
           if (!kategoriler.contains(kategori)) {
             kategoriler.add(kategori);
-            saveData(); // Save new category to file
+            saveData(); 
           }
-          break; // Stop looking for triggers
+          break;
         }
       }
       if (kategori.isNotEmpty) break;
     }
   }
 
-  // 4. Customer name extraction
+  // 4. Customer name extraction (Remove only the exact phrase from the end)
   String musteriAdi = remaining;
-  if (kategori.isNotEmpty) {
-    String musteriNorm = _normalizeString(musteriAdi);
-    String catNorm = _normalizeString(kategori);
-
-    // Substring removal
-    int catIndex = musteriNorm.indexOf(catNorm);
-    if (catIndex >= 0) {
-      musteriAdi = '${musteriAdi.substring(0, catIndex)} ${musteriAdi.substring(catIndex + kategori.length)}'.trim();
+  if (foundCategoryPhrase.isNotEmpty) {
+    // Try to remove exact phrase (case insensitive)
+    int lastIndex = musteriAdi.toLowerCase().lastIndexOf(foundCategoryPhrase.toLowerCase());
+    if (lastIndex >= 0) {
+      musteriAdi = '${musteriAdi.substring(0, lastIndex)} ${musteriAdi.substring(lastIndex + foundCategoryPhrase.length)}'.trim();
     } else {
-      // Word removal
-      for (String word in catNorm.split(RegExp(r'\s+'))) {
-        if (word.length >= 3) {
-          // Case insensitive replace
-          musteriAdi = musteriAdi.replaceAll(RegExp(word, caseSensitive: false, unicode: true), ' ');
+      // If not exact phrase, remove category words starting from the end
+      List<String> catWords = foundCategoryPhrase.split(RegExp(r'\s+'));
+      List<String> musteriWords = musteriAdi.split(RegExp(r'\s+'));
+      for (String cWord in catWords) {
+        if (cWord.length >= 3) {
+          for (int i = musteriWords.length - 1; i >= 0; i--) {
+            if (_normalizeString(musteriWords[i]) == _normalizeString(cWord) || 
+                (cWord.length >= 4 && _calculateLevenshteinDistance(_normalizeString(musteriWords[i]), _normalizeString(cWord)) <= 1)) {
+              musteriWords.removeAt(i);
+              break; // Remove only once per category word
+            }
+          }
         }
       }
+      musteriAdi = musteriWords.join(' ');
     }
   }
 

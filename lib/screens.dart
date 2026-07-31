@@ -231,22 +231,34 @@ class _GunDetaySayfasiState extends State<GunDetaySayfasi> {
                         padding: const EdgeInsets.symmetric(vertical: 3),
                         child: Row(
                           children: [
-                            if (entry.kategori.isNotEmpty)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 2),
-                                margin: const EdgeInsets.only(right: 8),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primaryLight
-                                      .withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(entry.kategori,
-                                    style: const TextStyle(
-                                        fontSize: 10,
-                                        color: AppColors.primary,
-                                        fontWeight: FontWeight.w500)),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              margin: const EdgeInsets.only(right: 8),
+                              decoration: BoxDecoration(
+                                color: entry.kategori.isNotEmpty
+                                    ? AppColors.primaryLight.withValues(alpha: 0.1)
+                                    : Colors.orange.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(4),
                               ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (entry.kategori.isEmpty)
+                                    const Padding(
+                                      padding: EdgeInsets.only(right: 4),
+                                      child: Icon(Icons.warning_amber_rounded, size: 12, color: Colors.orange),
+                                    ),
+                                  Text(
+                                    entry.kategori.isNotEmpty ? entry.kategori : 'Diğer',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: entry.kategori.isNotEmpty ? AppColors.primary : Colors.orange.shade700,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                             Expanded(
                               child: Text(
                                 entry.musteriAdi,
