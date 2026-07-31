@@ -158,15 +158,26 @@ String autoDetectKategori(String description) {
     // ALL distinguishing words must be found in the description
     bool allMatched = true;
     for (String distWord in distinguishingWords) {
-      if (distWord.length < 3) continue; // Skip too short words
-      
       bool foundThisWord = false;
-      for (String descWord in descWords) {
-        if (descWord.length >= 3 && _calculateLevenshteinDistance(distWord, descWord) <= 1) {
-          foundThisWord = true;
-          break;
+      
+      if (distWord.length < 3) {
+        // Require exact match for very short distinguishing words (like "ev")
+        for (String descWord in descWords) {
+          if (descWord == distWord) {
+            foundThisWord = true;
+            break;
+          }
+        }
+      } else {
+        // Fuzzy match for longer words
+        for (String descWord in descWords) {
+          if (descWord.length >= 3 && _calculateLevenshteinDistance(distWord, descWord) <= 1) {
+            foundThisWord = true;
+            break;
+          }
         }
       }
+
       if (!foundThisWord) {
         allMatched = false;
         break;

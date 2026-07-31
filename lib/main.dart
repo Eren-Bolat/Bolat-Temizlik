@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'firebase_options.dart';
 
 import 'data.dart';
+import 'login_page.dart';
 import 'kategori_yonetim.dart';
 import 'screens.dart';
 import 'theme.dart';
@@ -15,7 +17,6 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
   Intl.defaultLocale = 'tr_TR';
-  await loadData();
   runApp(const TemizlikApp());
 }
 
@@ -55,7 +56,45 @@ class TemizlikApp extends StatelessWidget {
         ),
         dividerColor: AppColors.border,
       ),
-      home: const AnaSayfa(),
+      home: const AuthWrapper(),
+    );
+  }
+}
+
+class AuthWrapper extends StatelessWidget {
+  const AuthWrapper({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            backgroundColor: AppColors.background,
+            body: Center(child: CircularProgressIndicator(color: AppColors.primaryLight)),
+          );
+        }
+
+        if (snapshot.hasData) {
+          // User is logged in, initialize data and show main app
+          return FutureBuilder(
+            future: loadData(),
+            builder: (context, dataSnapshot) {
+              if (dataSnapshot.connectionState == ConnectionState.waiting) {
+                return const Scaffold(
+                  backgroundColor: AppColors.background,
+                  body: Center(child: CircularProgressIndicator(color: AppColors.primaryLight)),
+                );
+              }
+              return const AnaSayfa();
+            }
+          );
+        }
+
+        // User is NOT logged in
+        return const LoginPage();
+      },
     );
   }
 }
@@ -176,15 +215,22 @@ class _AnaSayfaState extends State<AnaSayfa> {
             },
           ),
           PopupMenuButton<String>(
-            onSelected: (value) {
+            onSelected: (value) async {
               if (value == 'kategoriler') {
                 _kategoriYonetimSayfasiniAc();
+              } else if (value == 'cikis_yap') {
+                await FirebaseAuth.instance.signOut();
               }
             },
             itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
               const PopupMenuItem<String>(
                 value: 'kategoriler',
                 child: Text('Kategorileri Yönet'),
+              ),
+              const PopupMenuDivider(),
+              const PopupMenuItem<String>(
+                value: 'cikis_yap',
+                child: Text('Çıkış Yap', style: TextStyle(color: Colors.red)),
               ),
             ],
           ),

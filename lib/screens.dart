@@ -68,8 +68,12 @@ class _GunDetaySayfasiState extends State<GunDetaySayfasi> {
   }
 
   double get _toplam => _parsedEntries.fold(0.0, (sum, e) => sum + e.tutar);
+  bool _isPopping = false;
 
-  Future<void> _kaydet() async {
+  void _saveAndClose() {
+    if (_isPopping) return;
+    _isPopping = true;
+    
     // Remove old entries for this day
     islemler.removeWhere((i) =>
         i.tarih.year == widget.gun.year &&
@@ -98,7 +102,13 @@ class _GunDetaySayfasiState extends State<GunDetaySayfasi> {
       lineIndex++;
     }
 
-    await saveData();
+    // Fire and forget save
+    saveData();
+    
+    // Close screen
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
   }
 
   @override
@@ -114,15 +124,12 @@ class _GunDetaySayfasiState extends State<GunDetaySayfasi> {
       'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'
     ];
     String gunAdi = gunlerAdi[widget.gun.weekday - 1];
-    String tarihStr = DateFormat('d MMMM yyyy', 'tr_TR').format(widget.gun);
+    String tarihStr = DateFormat('dd MMMM yyyy', 'tr_TR').format(widget.gun);
 
     return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (!didPop) {
-          await _kaydet();
-          if (mounted) Navigator.of(context).pop();
-        }
+      canPop: true,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
       },
       child: Scaffold(
         backgroundColor: AppColors.background,
@@ -130,6 +137,10 @@ class _GunDetaySayfasiState extends State<GunDetaySayfasi> {
           backgroundColor: AppColors.primaryDark,
           foregroundColor: Colors.white,
           elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => _saveAndClose(),
+          ),
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
