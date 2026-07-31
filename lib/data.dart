@@ -184,6 +184,27 @@ bool _isCommonName(String normWord) {
     'alparslan', 'atilla', 'bulent', 'cuneyt', 'deniz', 'erdem',
     'firat', 'gorkem', 'haydar', 'iskender', 'kerem', 'metin',
     'nejat', 'oktay', 'riza', 'sedat', 'tahir', 'utku', 'yigit',
+    'alp', 'arda', 'aykut', 'aytekin', 'baha', 'bahadir', 'batur',
+    'bekir', 'bora', 'cagdas', 'cagatay', 'celal', 'cetin', 'cevdet',
+    'coskun', 'demir', 'direnc', 'doruk', 'dursun', 'efe', 'egemen',
+    'ender', 'enes', 'engincan', 'ercan', 'erdal', 'ertugrul', 'eyup',
+    'fatih', 'fazil', 'fehmi', 'ferdi', 'feyyaz', 'fuat', 'galip',
+    'gazanfer', 'goktug', 'guven', 'haldun', 'haluk', 'harun', 'hasim',
+    'hayati', 'hayri', 'hizir', 'hursit', 'ihsan', 'ilyas', 'isa',
+    'izzet', 'kaan', 'kamil', 'kazim', 'kenan', 'kivanc', 'kudret',
+    'lokman', 'lutfi', 'mahmut', 'mansur', 'mazlum', 'melih', 'memet',
+    'miraç', 'muhammed', 'muhammet', 'muhsin', 'mumin', 'munir', 'musa',
+    'muzaffer', 'naci', 'nazim', 'necat', 'nedim', 'nuri', 'okan',
+    'orhun', 'ozan', 'ozcan', 'ozgur', 'ozkan', 'raci', 'ragip',
+    'rahmi', 'rasim', 'rauf', 'resat', 'ruhi', 'rustu', 'sabri',
+    'sadik', 'safak', 'sait', 'salih', 'samet', 'savas', 'seckin',
+    'sefa', 'selcuk', 'semih', 'sener', 'senol', 'serdar', 'serif',
+    'seyit', 'sezgin', 'suat', 'sukru', 'tamer', 'tayfun', 'taylan',
+    'tayyar', 'tekin', 'temel', 'teoman', 'tevfik', 'timur', 'tuncer',
+    'turan', 'ulas', 'umran', 'unal', 'uzeyir', 'vahit', 'vefa', 
+    'veysel', 'yahya', 'yalcin', 'yaman', 'yasin', 'yasar', 'yener', 
+    'yetkin', 'yildirim', 'yunus', 'zahit', 'zekai', 'zekeriya', 'zeki', 
+    'zeynel', 'ziya',
     // Female names
     'fatma', 'ayse', 'emine', 'hatice', 'zeynep', 'elif', 'sultan',
     'merve', 'aysel', 'selin', 'esra', 'pinar', 'gamze', 'derya',
@@ -197,8 +218,63 @@ bool _isCommonName(String normWord) {
     'tulin', 'umay', 'yagmur', 'zehra', 'busra', 'cansu', 'duygu',
     'ecrin', 'fulya', 'gul', 'ilayda', 'naz', 'nazli', 'berna',
     'hilal', 'nergis', 'bahar', 'su', 'beril', 'ada', 'sude',
+    'afet', 'ahu', 'alev', 'aleyna', 'alin', 'almina', 'alya', 'amine',
+    'arzu', 'asena', 'asiye', 'asuman', 'aybike', 'ayca', 'aycin',
+    'aydan', 'ayfer', 'ayla', 'aylin', 'aysu', 'aysun', 'ayten', 'azra',
+    'bade', 'baha', 'basak', 'bengu', 'berfin', 'berfu', 'berivan',
+    'besime', 'betul', 'beyza', 'binnur', 'birgul', 'birsen', 'buket',
+    'cagla', 'canan', 'cavidan', 'cemile', 'cennet', 'cevriye', 'ceylan',
+    'derin', 'destan', 'dicle', 'didem', 'dilara', 'dilay', 'diler',
+    'dogol', 'dudu', 'durdan', 'duru', 'ebrar', 'efsun', 'elcin',
+    'elmas', 'emel', 'esin', 'esma', 'esmer', 'evren', 'ezgi', 'fadime', 
+    'fahriye', 'fatmagul', 'fazilet', 'feray', 'ferda', 'feride', 
+    'fethiye', 'feyza', 'fidan', 'fikriye', 'funda', 'gaye', 'giz', 
+    'gonca', 'gozde', 'gulay', 'gulbahar', 'gulcan', 'gulcin', 'guldane', 
+    'guler', 'gulfem', 'gulin', 'guliz', 'gullu', 'gulnur', 'gulriz', 
+    'gulsah', 'gulsum', 'gulten', 'gunes', 'gunnur', 'guzide', 'habibe', 
+    'hacer', 'hafize', 'hale', 'halide', 'halime', 'hamiyet', 'handan', 
+    'hanife', 'harika', 'hasibe', 'havva', 'hayat', 'hayriye', 'hazal', 
+    'hazan', 'hediye', 'huriye', 'husniye', 'ilknur', 'isim', 'itir', 
+    'kader', 'kadriye', 'kamile', 'kevser', 'kezban', 'kiymet', 'lutfiye', 
+    'macide', 'makbule', 'mediha', 'mefharet', 'mehtap', 'melek', 
+    'meliha', 'melike', 'mengi', 'mercan', 'meric', 'meryem', 'mesude', 
+    'mevhibe', 'meyra', 'mira', 'mualla', 'muberra', 'mucella', 'mujgan', 
+    'mukadder', 'mukaddes', 'munevver', 'munire', 'muruvvet', 'naciy', 
+    'nadide', 'nadire', 'nafiye', 'nagehan', 'nahide', 'naile', 'nazan', 
+    'nazife', 'nazmiye', 'nebahat', 'nebiye', 'necla', 'necmittin', 
+    'nida', 'nigar', 'nihal', 'nilay', 'nilufer', 'nimet', 'nisa', 
+    'nisan', 'nuran', 'nuray', 'nurcan', 'nurgul', 'nurhan', 'nuriye', 
+    'nursel', 'nursen', 'nurten', 'pakize', 'pelin', 'pervin', 'petek', 
+    'rabia', 'rahime', 'raife', 'rana', 'rasime', 'raziye', 'refika', 
+    'remziye', 'reyhan', 'rukiye', 'ruveyda', 'sabahat', 'sabiha', 
+    'sabriye', 'sadiye', 'safiye', 'sahinde', 'saliha', 'salime', 
+    'samime', 'saniye', 'secil', 'seda', 'sedef', 'seher', 'selda', 
+    'selma', 'selvi', 'sema', 'semra', 'sena', 'senay', 'sengul', 
+    'seniha', 'seray', 'serife', 'serpil', 'sevda', 'seval', 'sevcan', 
+    'sevim', 'sevin', 'sevtap', 'sevval', 'sezen', 'sezin', 'sifa', 
+    'silan', 'sinem', 'songul', 'sukran', 'sukriye', 'sumeyye', 'suna', 
+    'suzan', 'tahire', 'talya', 'tansu', 'tayyibe', 'tuba', 'tutku', 
+    'ummu', 'ummuhan', 'uzay', 'vasfiye', 'vesile', 'vicdan', 'vuslat', 
+    'yakut', 'yaprak', 'yaren', 'yegane', 'yelda', 'yeliz', 'yesim', 
+    'yeter', 'yonca', 'yurdagul', 'zekiye', 'zeliha', 'zennure', 'zerrin', 
+    'zeyno', 'zisan', 'ziynet', 'zumrut'
   };
-  return names.contains(normWord);
+
+  if (names.contains(normWord)) return true;
+
+  // Also apply fuzzy matching ONLY for long names (>= 5 chars) so misspellings 
+  // like 'faatma' are correctly recognized as names. 
+  // Short names (like 'can', 'ali') are exact-match only to avoid colliding 
+  // with completely unrelated short words (e.g. 'cam' vs 'can').
+  if (normWord.length >= 4) {
+    for (String name in names) {
+      if (name.length >= 5 && _isFuzzyMatch(name, normWord)) {
+        return true;
+      }
+    }
+  }
+
+  return false;
 }
 
 /// Auto-detect category from description text by matching against known categories.
