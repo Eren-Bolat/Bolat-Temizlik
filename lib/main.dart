@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'data.dart';
 import 'kategori_yonetim.dart';
 import 'screens.dart';
+import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,8 +31,24 @@ class TemizlikApp extends StatelessWidget {
         Locale('tr', 'TR'),
       ],
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue.shade900, brightness: Brightness.light),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: AppColors.primaryDark,
+          brightness: Brightness.light,
+        ),
         useMaterial3: true,
+        scaffoldBackgroundColor: AppColors.background,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: AppColors.primaryDark,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          centerTitle: false,
+          titleTextStyle: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
+        ),
+        dividerColor: AppColors.border,
       ),
       home: const AnaSayfa(),
     );
@@ -54,13 +71,12 @@ class _AnaSayfaState extends State<AnaSayfa> {
   String _aramaMetni = '';
   DateTime? _filtreTarihi;
 
-  void _kayitDialogGoster({Islem? islem, DateTime? tarih}) async {
-    bool? degisiklikYapildi = await showDialog(
-      context: context,
-      builder: (context) => IslemEkleDuzenleDialog(islem: islem, initialDate: tarih),
-    );
-
-    if (degisiklikYapildi == true) {
+  void _islemDuzenle({Islem? islem}) async {
+    if (islem != null) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => GunDetaySayfasi(gun: islem.tarih)),
+      );
       setState(() {});
     }
   }
@@ -94,13 +110,18 @@ class _AnaSayfaState extends State<AnaSayfa> {
         return AjandaEkrani(
           aramaMetni: _aramaMetni,
           filtreTarihi: _filtreTarihi,
-          onEdit: _kayitDialogGoster,
-          onNew: (tarih) => _kayitDialogGoster(tarih: tarih),
+          onDataChanged: () => setState(() {}),
         );
       case 1:
-        return KategorikOzetEkrani(aramaMetni: _aramaMetni, filtreTarihi: _filtreTarihi, onEdit: _kayitDialogGoster);
+        return KategorikOzetEkrani(
+            aramaMetni: _aramaMetni,
+            filtreTarihi: _filtreTarihi,
+            onEdit: _islemDuzenle);
       case 2:
-        return OzetEkrani(aramaMetni: _aramaMetni, filtreTarihi: _filtreTarihi, onEdit: _kayitDialogGoster);
+        return OzetEkrani(
+            aramaMetni: _aramaMetni,
+            filtreTarihi: _filtreTarihi,
+            onEdit: _islemDuzenle);
       default:
         return const SizedBox();
     }
@@ -110,16 +131,14 @@ class _AnaSayfaState extends State<AnaSayfa> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Colors.blue.shade900,
-        foregroundColor: Colors.white,
         title: _aramaAktif
             ? TextField(
                 decoration: const InputDecoration(
                   hintText: 'Müşteri Ara...',
                   border: InputBorder.none,
-                  hintStyle: TextStyle(color: Colors.white70),
+                  hintStyle: TextStyle(color: Colors.white54),
                 ),
-                style: const TextStyle(color: Colors.white, fontSize: 18),
+                style: const TextStyle(color: Colors.white, fontSize: 16),
                 autofocus: true,
                 onChanged: (deger) {
                   setState(() {
@@ -127,7 +146,7 @@ class _AnaSayfaState extends State<AnaSayfa> {
                   });
                 },
               )
-            : const Text('Bolat Temizlik', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+            : const Text('Bolat Temizlik'),
         actions: [
           if (_filtreTarihi != null)
             IconButton(
@@ -136,7 +155,9 @@ class _AnaSayfaState extends State<AnaSayfa> {
               onPressed: () => setState(() => _filtreTarihi = null),
             ),
           IconButton(
-            icon: Icon(Icons.calendar_month, color: _filtreTarihi != null ? Colors.amber : Colors.white),
+            icon: Icon(Icons.calendar_month,
+                color:
+                    _filtreTarihi != null ? Colors.amber : Colors.white),
             tooltip: 'Tarihe Göre Filtrele',
             onPressed: _tarihFiltresiSec,
           ),
@@ -165,16 +186,27 @@ class _AnaSayfaState extends State<AnaSayfa> {
         ],
       ),
       body: _sayfaGetir(),
-
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _seciliSekme,
-        onTap: (index) => setState(() => _seciliSekme = index),
-        selectedItemColor: Colors.blue.shade900,
-        unselectedItemColor: Colors.grey,
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.view_agenda), label: 'Ajanda'),
-          BottomNavigationBarItem(icon: Icon(Icons.table_chart), label: 'Kayıtlar'),
-          BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: 'Özet'),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _seciliSekme,
+        onDestinationSelected: (index) => setState(() => _seciliSekme = index),
+        backgroundColor: Colors.white,
+        indicatorColor: AppColors.primaryDark.withValues(alpha: 0.08),
+        elevation: 1,
+        height: 64,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        destinations: const [
+          NavigationDestination(
+              icon: Icon(Icons.view_agenda_outlined),
+              selectedIcon: Icon(Icons.view_agenda, color: AppColors.primaryDark),
+              label: 'Ajanda'),
+          NavigationDestination(
+              icon: Icon(Icons.table_chart_outlined),
+              selectedIcon: Icon(Icons.table_chart, color: AppColors.primaryDark),
+              label: 'Kayıtlar'),
+          NavigationDestination(
+              icon: Icon(Icons.pie_chart_outline),
+              selectedIcon: Icon(Icons.pie_chart, color: AppColors.primaryDark),
+              label: 'Özet'),
         ],
       ),
     );

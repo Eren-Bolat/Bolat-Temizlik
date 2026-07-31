@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'data.dart';
+import 'theme.dart';
 
 class KategoriYonetimSayfasi extends StatefulWidget {
   const KategoriYonetimSayfasi({super.key});
@@ -15,26 +16,43 @@ class _KategoriYonetimSayfasiState extends State<KategoriYonetimSayfasi> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: Text(eskiKategori == null ? 'Yeni Kategori' : 'Kategoriyi Düzenle'),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(
+            eskiKategori == null ? 'Yeni Kategori' : 'Kategoriyi Düzenle',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
           content: TextField(
             controller: controller,
             autofocus: true,
-            decoration: const InputDecoration(labelText: 'Kategori Adı'),
+            decoration: InputDecoration(
+              labelText: 'Kategori Adı',
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: AppColors.primaryDark, width: 2),
+              ),
+            ),
           ),
           actions: [
             TextButton(
               child: const Text('İptal'),
               onPressed: () => Navigator.pop(context),
             ),
-            ElevatedButton(
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primaryDark,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+              ),
               child: const Text('Kaydet'),
               onPressed: () async {
                 final yeniKategori = controller.text.trim();
                 if (yeniKategori.isEmpty) return;
 
-                if (kategoriler.any((k) => k.toLowerCase() == yeniKategori.toLowerCase())) {
+                if (kategoriler.any(
+                    (k) => k.toLowerCase() == yeniKategori.toLowerCase())) {
                   Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  ScaffoldMessenger.of(this.context).showSnackBar(
                     const SnackBar(content: Text('Bu kategori zaten mevcut.')),
                   );
                   return;
@@ -77,16 +95,23 @@ class _KategoriYonetimSayfasiState extends State<KategoriYonetimSayfasi> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text('Kategoriyi Sil'),
-          content: Text('"$kategori" kategorisini silmek istediğinizden emin misiniz?'),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Text('Kategoriyi Sil',
+              style: TextStyle(fontWeight: FontWeight.w600)),
+          content: Text(
+              '"$kategori" kategorisini silmek istediğinizden emin misiniz?'),
           actions: [
             TextButton(
               child: const Text('İptal'),
               onPressed: () => Navigator.pop(context),
             ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-              child: const Text('Sil', style: TextStyle(color: Colors.white)),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.error,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+              ),
+              child: const Text('Sil'),
               onPressed: () async {
                 setState(() {
                   kategoriler.remove(kategori);
@@ -104,36 +129,77 @@ class _KategoriYonetimSayfasiState extends State<KategoriYonetimSayfasi> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Kategorileri Yönet'),
-        backgroundColor: Colors.blue.shade900,
+        backgroundColor: AppColors.primaryDark,
         foregroundColor: Colors.white,
+        elevation: 0,
       ),
-      body: ListView.builder(
-        itemCount: kategoriler.length,
-        itemBuilder: (context, index) {
-          final kategori = kategoriler[index];
-          return ListTile(
-            title: Text(kategori),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.edit, color: Colors.blue),
-                  onPressed: () => _kategoriDuzenle(eskiKategori: kategori),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.delete, color: Colors.red),
-                  onPressed: () => _kategoriSil(kategori),
-                ),
-              ],
+      body: kategoriler.isEmpty
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.category_outlined,
+                      size: 56, color: Colors.grey.shade300),
+                  const SizedBox(height: 12),
+                  Text('Henüz kategori yok.',
+                      style:
+                          TextStyle(color: Colors.grey.shade500, fontSize: 15)),
+                ],
+              ),
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.all(12),
+              itemCount: kategoriler.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 6),
+              itemBuilder: (context, index) {
+                final kategori = kategoriler[index];
+                // Count entries in this category
+                final count = islemler
+                    .where((i) => i.kategori == kategori)
+                    .length;
+                return Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: ListTile(
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    title: Text(kategori,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w500, fontSize: 15)),
+                    subtitle: Text('$count kayıt',
+                        style: const TextStyle(
+                            fontSize: 12, color: AppColors.textSecondary)),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.edit_outlined, size: 20),
+                          color: AppColors.primary,
+                          onPressed: () =>
+                              _kategoriDuzenle(eskiKategori: kategori),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                          color: AppColors.error,
+                          onPressed: () => _kategoriSil(kategori),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
-          );
-        },
-      ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _kategoriDuzenle(),
-        child: const Icon(Icons.add),
+        backgroundColor: AppColors.primaryDark,
+        foregroundColor: Colors.white,
+        child: const Icon(Icons.add_rounded),
       ),
     );
   }
