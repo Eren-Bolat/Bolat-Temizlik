@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 // Global data lists
 List<Islem> islemler = [];
 List<String> kategoriler = [];
+Map<String, String> musteriTelefonlari = {}; // Key: lowercase customer name, Value: phone number
 
 // Default categories if no file exists
 final List<String> _defaultKategoriler = [
@@ -22,6 +23,7 @@ Future<void> loadData() async {
     if (!docSnapshot.exists) {
       islemler = [];
       kategoriler = List.from(_defaultKategoriler);
+      musteriTelefonlari = {};
       await saveData();
       return;
     }
@@ -41,10 +43,17 @@ Future<void> loadData() async {
     } else {
       islemler = [];
     }
+    
+    if (data['musteriTelefonlari'] != null) {
+      musteriTelefonlari = Map<String, String>.from(data['musteriTelefonlari']);
+    } else {
+      musteriTelefonlari = {};
+    }
   } catch (e) {
     // In case of error (e.g., total network failure on very first launch), load default data
     islemler = [];
     kategoriler = List.from(_defaultKategoriler);
+    musteriTelefonlari = {};
   }
 }
 
@@ -53,6 +62,7 @@ Future<void> saveData() async {
     final data = {
       'kategoriler': kategoriler,
       'islemler': islemler.map((islem) => islem.toJson()).toList(),
+      'musteriTelefonlari': musteriTelefonlari,
     };
     await FirebaseFirestore.instance.collection('app_data').doc('main').set(data);
   } catch (e) {
@@ -102,6 +112,17 @@ int _calculateLevenshteinDistance(String a, String b) {
   return v1[b.length];
 }
 
+bool _isFuzzyMatch(String target, String word) {
+  int distance = _calculateLevenshteinDistance(target, word);
+  int allowedTypos = 1;
+  if (target.length >= 7) {
+    allowedTypos = 3;
+  } else if (target.length >= 5) {
+    allowedTypos = 2;
+  }
+  return distance <= allowedTypos;
+}
+
 String _capitalizeWords(String text) {
   if (text.isEmpty) return text;
   return text.split(' ').map((word) {
@@ -114,7 +135,7 @@ String _capitalizeWords(String text) {
 bool _isStopWord(String normWord) {
   List<String> stopWords = ['temizlik', 'temizligi', 'yikama', 'bakim', 'ilaclama'];
   for (String stop in stopWords) {
-    if (normWord == stop || _calculateLevenshteinDistance(normWord, stop) <= 1) {
+    if (normWord == stop || _isFuzzyMatch(stop, normWord)) {
       return true;
     }
   }
@@ -122,74 +143,78 @@ bool _isStopWord(String normWord) {
 }
 
 /// Auto-detect category from description text by matching against known categories.
-String autoDetectKategori(String description) {
-  if (description.trim().isEmpty) return '';
+List<String> autoDetectKategoriler(String description) {
+  if (description.trim().isEmpty) return [];
 
   String descNorm = _normalizeString(description);
   List<String> descWords = descNorm.split(RegExp(r'\s+'));
 
-  // First pass: Direct exact substring match on normalized text
-  for (String kategori in kategoriler) {
-    if (descNorm.contains(_normalizeString(kategori))) {
-      return kategori;
-    }
-  }
+  List<Map<String, dynamic>> scoredCategories = [];
 
-  // Second pass: Match DISTINGUISHING words (ignore generic words like "temizlik")
   for (String kategori in kategoriler) {
+    if (kategori == 'Çoklu İşler') continue; // Don't auto-detect the fallback category
+
     List<String> katWords = _normalizeString(kategori).split(RegExp(r'\s+'));
     List<String> distinguishingWords = katWords.where((w) => !_isStopWord(w)).toList();
     
-    // If the category is purely generic (e.g., "Temizlik"), we must require a direct match to it
-    if (distinguishingWords.isEmpty) {
+    int score = 0;
+    bool allDistinguishingMatched = true;
+
+    for (String distWord in distinguishingWords) {
+      bool found = false;
+      for (String descWord in descWords) {
+        if (distWord.length < 3) {
+          if (descWord == distWord) {
+            found = true;
+            break;
+          }
+        } else {
+          if (descWord.length >= 3 && _isFuzzyMatch(distWord, descWord)) {
+            found = true;
+            break;
+          }
+        }
+      }
+      if (!found) {
+        allDistinguishingMatched = false;
+        break;
+      } else {
+        score += 2;
+      }
+    }
+
+    for (String stopWord in katWords.where((w) => _isStopWord(w))) {
+      for (String descWord in descWords) {
+        if (descWord.length >= 3 && _isFuzzyMatch(stopWord, descWord)) {
+          score += 1;
+          break;
+        }
+      }
+    }
+
+    if (distinguishingWords.isNotEmpty && allDistinguishingMatched) {
+      scoredCategories.add({'kategori': kategori, 'score': score});
+    } else if (distinguishingWords.isEmpty) {
+      bool genericMatched = false;
       for (String katWord in katWords) {
         if (katWord.length >= 4) {
           for (String descWord in descWords) {
-            if (descWord.length >= 4 && _calculateLevenshteinDistance(katWord, descWord) <= 1) {
-              return kategori; // Matches the generic category
+            if (descWord.length >= 4 && _isFuzzyMatch(katWord, descWord)) {
+              genericMatched = true;
+              score += 1;
+              break;
             }
           }
         }
       }
-      continue;
-    }
-
-    // For categories with distinguishing words (e.g., "Daire Temizlik")
-    // ALL distinguishing words must be found in the description
-    bool allMatched = true;
-    for (String distWord in distinguishingWords) {
-      bool foundThisWord = false;
-      
-      if (distWord.length < 3) {
-        // Require exact match for very short distinguishing words (like "ev")
-        for (String descWord in descWords) {
-          if (descWord == distWord) {
-            foundThisWord = true;
-            break;
-          }
-        }
-      } else {
-        // Fuzzy match for longer words
-        for (String descWord in descWords) {
-          if (descWord.length >= 3 && _calculateLevenshteinDistance(distWord, descWord) <= 1) {
-            foundThisWord = true;
-            break;
-          }
-        }
+      if (genericMatched) {
+        scoredCategories.add({'kategori': kategori, 'score': score});
       }
-
-      if (!foundThisWord) {
-        allMatched = false;
-        break;
-      }
-    }
-
-    if (allMatched && distinguishingWords.isNotEmpty) {
-      return kategori;
     }
   }
 
-  return '';
+  scoredCategories.sort((a, b) => (b['score'] as int).compareTo(a['score'] as int));
+  return scoredCategories.map((e) => e['kategori'] as String).toList();
 }
 
 // ---------------------------------------------------------------------------
@@ -204,30 +229,31 @@ class ParsedEntry {
   ParsedEntry({required this.musteriAdi, required this.kategori, required this.tutar});
 }
 
-ParsedEntry parseLine(String line) {
+List<ParsedEntry> parseLine(String line) {
   line = line.trim();
   if (line.isEmpty) {
-    return ParsedEntry(musteriAdi: '', kategori: '', tutar: 0);
+    return [];
   }
 
   String remaining = line;
-  double tutar = 0;
+  List<double> tutarlar = [];
 
-  // 1. Extract amount
-  RegExp amountRegex = RegExp(r'(\d+)\s*(?:tl|₺|lira)?(?=\s|$)', caseSensitive: false);
-  var matches = amountRegex.allMatches(remaining).toList();
-  if (matches.isNotEmpty) {
-    var lastMatch = matches.last;
-    tutar = double.tryParse(lastMatch.group(1)!) ?? 0;
-    remaining = '${remaining.substring(0, lastMatch.start)} ${remaining.substring(lastMatch.end)}'.trim();
-  }
+  // 1. Extract ALL amounts
+  RegExp amountRegex = RegExp(r'\b(\d+)\s*(?:tl|₺|lira)?\b', caseSensitive: false);
+  remaining = remaining.replaceAllMapped(amountRegex, (match) {
+    tutarlar.add(double.tryParse(match.group(1)!) ?? 0);
+    return ' ';
+  });
+  remaining = remaining.replaceAll(RegExp(r'\s+'), ' ').trim();
 
-  // 2. Detect category
-  String kategori = autoDetectKategori(remaining);
-  String foundCategoryPhrase = kategori; // Used for removal later
+  // 2. Detect ALL categories
+  List<String> bulunanKategoriler = autoDetectKategoriler(remaining);
+  
+  String musteriAdi = remaining;
+  String tekilKategori = '';
 
-  // 3. Auto-register new category if not found
-  if (kategori.isEmpty) {
+  // 3. Auto-register logic if no category found
+  if (bulunanKategoriler.isEmpty) {
     String normRemaining = _normalizeString(remaining);
     List<String> triggerWords = ['temizlik', 'temizligi', 'yikama', 'bakim', 'ilaclama'];
     List<String> words = remaining.split(RegExp(r'\s+'));
@@ -236,75 +262,79 @@ ParsedEntry parseLine(String line) {
     for (int i = 0; i < normWords.length; i++) {
       String word = normWords[i];
       for (String trigger in triggerWords) {
-        if (word.length >= 5 && _calculateLevenshteinDistance(word, trigger) <= 1) {
-          // Found a trigger word!
+        if (word.length >= 5 && _isFuzzyMatch(trigger, word)) {
           if (i > 0) {
             String newCatPrefix = words[i - 1];
             String normPrefix = normWords[i - 1];
-            
-            // Check for -cı, -ci, -cu, -cü (which become ci, cu when normalized)
             if (normPrefix.endsWith('ci') || normPrefix.endsWith('cu')) {
-              // This is a person/title (e.g. "arabacı"), skip prefix
-              kategori = _capitalizeWords(words[i]);
-              foundCategoryPhrase = words[i]; // Just remove "temizlik"
+              tekilKategori = _capitalizeWords(words[i]);
             } else {
-              // Valid prefix
               String suffix = (trigger == 'temizligi' || trigger == 'temizlik') ? 'Temizliği' : 
                               (trigger == 'yikama') ? 'Yıkama' : 
                               (trigger == 'bakim') ? 'Bakım' : 'İlaçlama';
-              kategori = _capitalizeWords('$newCatPrefix $suffix');
-              foundCategoryPhrase = '${words[i-1]} ${words[i]}'; // Remove "tekne temizliği"
+              tekilKategori = _capitalizeWords('$newCatPrefix $suffix');
             }
           } else {
-            kategori = _capitalizeWords(words[i]);
-            foundCategoryPhrase = words[i];
+            tekilKategori = _capitalizeWords(words[i]);
           }
-          
-          if (!kategoriler.contains(kategori)) {
-            kategoriler.add(kategori);
+          if (!kategoriler.contains(tekilKategori)) {
+            kategoriler.add(tekilKategori);
             saveData(); 
           }
+          bulunanKategoriler.add(tekilKategori);
           break;
         }
       }
-      if (kategori.isNotEmpty) break;
+      if (bulunanKategoriler.isNotEmpty) break;
     }
   }
 
-  // 4. Customer name extraction (Remove only the exact phrase from the end)
-  String musteriAdi = remaining;
-  if (foundCategoryPhrase.isNotEmpty) {
-    // Try to remove exact phrase (case insensitive)
-    int lastIndex = musteriAdi.toLowerCase().lastIndexOf(foundCategoryPhrase.toLowerCase());
-    if (lastIndex >= 0) {
-      musteriAdi = '${musteriAdi.substring(0, lastIndex)} ${musteriAdi.substring(lastIndex + foundCategoryPhrase.length)}'.trim();
-    } else {
-      // If not exact phrase, remove category words starting from the end
-      List<String> catWords = foundCategoryPhrase.split(RegExp(r'\s+'));
-      List<String> musteriWords = musteriAdi.split(RegExp(r'\s+'));
-      for (String cWord in catWords) {
-        if (cWord.length >= 3) {
-          for (int i = musteriWords.length - 1; i >= 0; i--) {
-            if (_normalizeString(musteriWords[i]) == _normalizeString(cWord) || 
-                (cWord.length >= 4 && _calculateLevenshteinDistance(_normalizeString(musteriWords[i]), _normalizeString(cWord)) <= 1)) {
-              musteriWords.removeAt(i);
-              break; // Remove only once per category word
-            }
-          }
-        }
-      }
-      musteriAdi = musteriWords.join(' ');
+  // 4. Clean up Customer Name
+  List<String> musteriWords = remaining.split(' ');
+  musteriWords.removeWhere((w) {
+    String normW = _normalizeString(w);
+    if (normW == 've' || normW == 'ile' || normW == 'veya') return true;
+    for (String kat in bulunanKategoriler) {
+       List<String> katWords = _normalizeString(kat).split(' ');
+       for (String kWord in katWords) {
+         if (kWord.length < 3) {
+           if (normW == kWord) return true;
+         } else {
+           if (normW.length >= 3 && _isFuzzyMatch(kWord, normW)) return true;
+         }
+       }
     }
-  }
-
-  // Fallback cleanup
-  musteriAdi = musteriAdi.replaceAll(RegExp(r'\s+'), ' ').trim();
-  musteriAdi = musteriAdi.replaceAll(RegExp(r'^[\s\-–—,.:;]+|[\s\-–—,.:;]+$'), '');
+    return false;
+  });
+  
+  musteriAdi = _capitalizeWords(musteriWords.join(' ').trim());
+  musteriAdi = musteriAdi.replaceAll(RegExp(r'^[\s\-,\.:;]+|[\s\-,\.:;]+$'), '');
   if (musteriAdi.isEmpty && remaining.isNotEmpty) {
     musteriAdi = remaining;
   }
 
-  return ParsedEntry(musteriAdi: musteriAdi, kategori: kategori, tutar: tutar);
+  if (tutarlar.isEmpty) tutarlar.add(0.0);
+
+  List<ParsedEntry> results = [];
+
+  if (bulunanKategoriler.length > 1 && tutarlar.length == 1) {
+    // 1 combined price for multiple jobs -> "Çoklu İşler"
+    if (!kategoriler.contains('Çoklu İşler')) {
+      kategoriler.add('Çoklu İşler');
+      saveData();
+    }
+    results.add(ParsedEntry(musteriAdi: musteriAdi, kategori: 'Çoklu İşler', tutar: tutarlar[0]));
+  } else {
+    // 1-to-1 matching or single item
+    int count = (bulunanKategoriler.length > tutarlar.length) ? bulunanKategoriler.length : tutarlar.length;
+    for (int i = 0; i < count; i++) {
+      String cat = (i < bulunanKategoriler.length) ? bulunanKategoriler[i] : (bulunanKategoriler.isNotEmpty ? bulunanKategoriler.last : '');
+      double tut = (i < tutarlar.length) ? tutarlar[i] : (tutarlar.isNotEmpty ? tutarlar.last : 0.0);
+      results.add(ParsedEntry(musteriAdi: musteriAdi, kategori: cat, tutar: tut));
+    }
+  }
+
+  return results;
 }
 
 // ---------------------------------------------------------------------------

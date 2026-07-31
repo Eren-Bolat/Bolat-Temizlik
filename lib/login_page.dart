@@ -15,6 +15,7 @@ class _LoginPageState extends State<LoginPage> {
   bool _isLoading = false;
   String? _errorMessage;
   bool _isLogin = true;
+  bool _obscurePassword = true;
 
   Future<void> _submit() async {
     setState(() {
@@ -37,7 +38,34 @@ class _LoginPageState extends State<LoginPage> {
       // AuthState builder in main.dart handles navigation
     } on FirebaseAuthException catch (e) {
       setState(() {
-        _errorMessage = e.message ?? 'Bir hata oluştu.';
+        switch (e.code) {
+          case 'user-not-found':
+            _errorMessage = 'Bu e-posta adresiyle kayıtlı bir kullanıcı bulunamadı.';
+            break;
+          case 'wrong-password':
+            _errorMessage = 'Hatalı şifre girdiniz.';
+            break;
+          case 'invalid-email':
+            _errorMessage = 'Geçersiz bir e-posta adresi girdiniz.';
+            break;
+          case 'user-disabled':
+            _errorMessage = 'Bu kullanıcı hesabı devre dışı bırakılmış.';
+            break;
+          case 'email-already-in-use':
+            _errorMessage = 'Bu e-posta adresi zaten kullanımda.';
+            break;
+          case 'operation-not-allowed':
+            _errorMessage = 'E-posta/şifre girişi etkinleştirilmemiş.';
+            break;
+          case 'weak-password':
+            _errorMessage = 'Şifreniz çok zayıf (en az 6 karakter olmalı).';
+            break;
+          case 'invalid-credential':
+            _errorMessage = 'E-posta veya şifre hatalı.';
+            break;
+          default:
+            _errorMessage = 'Bir hata oluştu: ${e.message}';
+        }
       });
     } catch (e) {
       setState(() {
@@ -127,7 +155,7 @@ class _LoginPageState extends State<LoginPage> {
               // Password Field
               TextField(
                 controller: _passwordController,
-                obscureText: true,
+                obscureText: _obscurePassword,
                 style: const TextStyle(color: Colors.white),
                 decoration: InputDecoration(
                   labelText: 'Şifre',
@@ -139,6 +167,17 @@ class _LoginPageState extends State<LoginPage> {
                     borderSide: BorderSide.none,
                   ),
                   prefixIcon: const Icon(Icons.lock, color: Colors.white70),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscurePassword ? Icons.visibility : Icons.visibility_off,
+                      color: Colors.white70,
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _obscurePassword = !_obscurePassword;
+                      });
+                    },
+                  ),
                 ),
               ),
               const SizedBox(height: 32),

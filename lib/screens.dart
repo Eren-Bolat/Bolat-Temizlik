@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:flutter/services.dart';
 import 'data.dart';
 import 'theme.dart';
 
@@ -62,7 +63,7 @@ class _GunDetaySayfasiState extends State<GunDetaySayfasi> {
     setState(() {
       _parsedEntries = lines
           .where((line) => line.trim().isNotEmpty)
-          .map((line) => parseLine(line))
+          .expand((line) => parseLine(line))
           .toList();
     });
   }
@@ -86,20 +87,22 @@ class _GunDetaySayfasiState extends State<GunDetaySayfasi> {
     int lineIndex = 0;
 
     for (String line in lines) {
-      if (line.trim().isEmpty) continue;
-
-      var parsed = parseLine(line);
-      islemler.add(Islem(
-        id: '${widget.gun.millisecondsSinceEpoch}_$lineIndex',
-        tarih: DateTime(
-            widget.gun.year, widget.gun.month, widget.gun.day, 9, lineIndex),
-        musteriAdi:
-            parsed.musteriAdi.isNotEmpty ? parsed.musteriAdi : line.trim(),
-        kategori: parsed.kategori,
-        tutar: parsed.tutar,
-        rawText: line.trim(),
-      ));
-      lineIndex++;
+      if (line.trim().isNotEmpty) {
+        var parsedList = parseLine(line);
+        for (var parsed in parsedList) {
+          islemler.add(Islem(
+            id: '${widget.gun.millisecondsSinceEpoch}_$lineIndex',
+            tarih: DateTime(
+                widget.gun.year, widget.gun.month, widget.gun.day, 9, lineIndex),
+            musteriAdi:
+                parsed.musteriAdi.isNotEmpty ? parsed.musteriAdi : line.trim(),
+            kategori: parsed.kategori,
+            tutar: parsed.tutar,
+            rawText: line.trim(),
+          ));
+          lineIndex++;
+        }
+      }
     }
 
     // Fire and forget save
@@ -555,10 +558,7 @@ class _GunKarti extends StatelessWidget {
 }
 
 // =============================================================================
-// KATEGORIK OZET EKRANI — Records grouped by auto-detected category
-// =============================================================================
-// =============================================================================
-// KATEGORIK OZET EKRANI — Records grouped by auto-detected category
+// KATEGORIK OZET EKRANI — Tabbed view for Categories and Customers
 // =============================================================================
 class KategorikOzetEkrani extends StatelessWidget {
   final String aramaMetni;
@@ -569,6 +569,58 @@ class KategorikOzetEkrani extends StatelessWidget {
     super.key,
     required this.aramaMetni,
     this.filtreTarihi,
+    required this.onEdit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        children: [
+          Container(
+            color: AppColors.primaryDark,
+            child: const TabBar(
+              indicatorColor: Colors.amber,
+              indicatorWeight: 3,
+              labelColor: Colors.white,
+              unselectedLabelColor: Colors.white60,
+              tabs: [
+                Tab(text: 'Kategoriler', icon: Icon(Icons.category_rounded)),
+                Tab(text: 'Müşteriler', icon: Icon(Icons.people_alt_rounded)),
+              ],
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                _KategorilerTab(
+                  aramaMetni: aramaMetni,
+                  filtreTarihi: filtreTarihi,
+                  onEdit: onEdit,
+                ),
+                MusterilerEkrani(
+                  aramaMetni: aramaMetni,
+                  filtreTarihi: filtreTarihi,
+                  onEdit: onEdit,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _KategorilerTab extends StatelessWidget {
+  final String aramaMetni;
+  final DateTime? filtreTarihi;
+  final Function({Islem? islem}) onEdit;
+
+  const _KategorilerTab({
+    required this.aramaMetni,
+    required this.filtreTarihi,
     required this.onEdit,
   });
 
@@ -1328,6 +1380,317 @@ class OzetDetaySayfasi extends StatelessWidget {
         aramaMetni: '',
         tarihAraligi: tarihAraligi,
         onEdit: onEdit,
+      ),
+    );
+  }
+}
+
+// =============================================================================
+// MÜŞTERİLER EKRANI - Lists unique customers
+// =============================================================================
+class MusterilerEkrani extends StatelessWidget {
+  final String aramaMetni;
+  final DateTime? filtreTarihi;
+  final Function({Islem? islem}) onEdit;
+
+  const MusterilerEkrani({
+    super.key,
+    required this.aramaMetni,
+    this.filtreTarihi,
+    required this.onEdit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // 1. Get unique customers and calculate total revenue/jobs for each
+    Map<String, Map<String, dynamic>> musteriVerileri = {};
+
+    for (var islem in islemler) {
+      if (islem.musteriAdi.isEmpty) continue;
+      
+      bool tarihUyuyor = true;
+      if (filtreTarihi != null) {
+         tarihUyuyor = islem.tarih.year == filtreTarihi!.year &&
+                       islem.tarih.month == filtreTarihi!.month &&
+                       islem.tarih.day == filtreTarihi!.day;
+      }
+      
+      if (!tarihUyuyor) continue;
+
+      String nameLower = islem.musteriAdi.toLowerCase();
+      if (aramaMetni.isNotEmpty && !nameLower.contains(aramaMetni)) continue;
+
+      if (!musteriVerileri.containsKey(nameLower)) {
+        musteriVerileri[nameLower] = {
+           'orijinalAd': islem.musteriAdi,
+           'toplamTutar': 0.0,
+           'islemSayisi': 0,
+        };
+      }
+      musteriVerileri[nameLower]!['toplamTutar'] += islem.tutar;
+      musteriVerileri[nameLower]!['islemSayisi'] += 1;
+    }
+
+    List<Map<String, dynamic>> musteriListesi = musteriVerileri.values.toList();
+    // Sort alphabetically by name
+    musteriListesi.sort((a, b) => (a['orijinalAd'] as String).compareTo(b['orijinalAd'] as String));
+
+    if (musteriListesi.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.people_outline, size: 64, color: Colors.grey.shade300),
+            const SizedBox(height: 16),
+            Text('Müşteri bulunamadı.', style: TextStyle(color: Colors.grey.shade500, fontSize: 16)),
+          ],
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.all(12),
+      itemCount: musteriListesi.length,
+      separatorBuilder: (context, index) => const Divider(height: 1, indent: 64),
+      itemBuilder: (context, index) {
+        var musteri = musteriListesi[index];
+        String ad = musteri['orijinalAd'];
+        
+        return ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          leading: CircleAvatar(
+            backgroundColor: AppColors.primaryLight.withValues(alpha: 0.15),
+            foregroundColor: AppColors.primaryDark,
+            child: Text(ad.isNotEmpty ? ad[0].toUpperCase() : '?'),
+          ),
+          title: Text(ad, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+          trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => MusteriDetaySayfasi(
+                  musteriAdi: ad,
+                  onEdit: onEdit,
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+// =============================================================================
+// MÜŞTERİ DETAY SAYFASI - Shows all jobs for a specific customer
+// =============================================================================
+class MusteriDetaySayfasi extends StatefulWidget {
+  final String musteriAdi;
+  final Function({Islem? islem}) onEdit;
+
+  const MusteriDetaySayfasi({
+    super.key,
+    required this.musteriAdi,
+    required this.onEdit,
+  });
+
+  @override
+  State<MusteriDetaySayfasi> createState() => _MusteriDetaySayfasiState();
+}
+
+class _MusteriDetaySayfasiState extends State<MusteriDetaySayfasi> {
+  void _telefonNumarasiEkle(String mevcutTelefon) {
+    TextEditingController telController = TextEditingController(text: mevcutTelefon);
+    
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Telefon Numarası'),
+          content: TextField(
+            controller: telController,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(
+              hintText: 'Örn: 0555 123 45 67',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('İPTAL'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                setState(() {
+                  musteriTelefonlari[widget.musteriAdi.toLowerCase()] = telController.text.trim();
+                  saveData();
+                });
+                Navigator.pop(context);
+              },
+              child: const Text('KAYDET'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String nameLower = widget.musteriAdi.toLowerCase();
+    String telefon = musteriTelefonlari[nameLower] ?? '';
+    
+    // Get all jobs for this customer
+    List<Islem> musteriIslemleri = islemler
+        .where((islem) => islem.musteriAdi.toLowerCase() == nameLower)
+        .toList();
+        
+    musteriIslemleri.sort((a, b) => b.tarih.compareTo(a.tarih)); // Newest first
+    
+    double toplamTutar = musteriIslemleri.fold(0.0, (sum, item) => sum + item.tutar);
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: Text(widget.musteriAdi),
+        backgroundColor: AppColors.primaryDark,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.phone),
+            onPressed: () async {
+              if (telefon.isNotEmpty) {
+                String formattedNumber = telefon.replaceAll(RegExp(r'[^\d+]'), '');
+                if (!formattedNumber.startsWith('+')) {
+                  if (formattedNumber.startsWith('0')) {
+                    formattedNumber = '+90$formattedNumber';
+                  } else if (formattedNumber.startsWith('90') && formattedNumber.length >= 12) {
+                    formattedNumber = '+$formattedNumber';
+                  } else {
+                    formattedNumber = '+900$formattedNumber';
+                  }
+                }
+                
+                try {
+                  const platform = MethodChannel('com.example.temizlik_app/phone');
+                  await platform.invokeMethod('dial', {'number': formattedNumber});
+                } catch (e) {
+                  // Ignore
+                }
+              } else {
+                _telefonNumarasiEkle(telefon);
+              }
+            },
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(24),
+            width: double.infinity,
+            color: AppColors.primaryDark,
+            child: Column(
+              children: [
+                CircleAvatar(
+                  radius: 36,
+                  backgroundColor: Colors.white24,
+                  foregroundColor: Colors.white,
+                  child: Text(
+                    widget.musteriAdi.isNotEmpty ? widget.musteriAdi[0].toUpperCase() : '?',
+                    style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (telefon.isNotEmpty)
+                  GestureDetector(
+                    onTap: () => _telefonNumarasiEkle(telefon),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.phone, color: Colors.white70, size: 16),
+                        const SizedBox(width: 6),
+                        Text(
+                          telefon,
+                          style: const TextStyle(color: Colors.white70, fontSize: 16),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  GestureDetector(
+                    onTap: () => _telefonNumarasiEkle(telefon),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white12,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Text(
+                        '+ Telefon Ekle',
+                        style: TextStyle(color: Colors.amber, fontSize: 13, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 20),
+                Text(
+                  'Toplam Kazanç',
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 14),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${toplamTutar.toStringAsFixed(0)} ₺',
+                  style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${musteriIslemleri.length} İşlem',
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 14),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: musteriIslemleri.length,
+              itemBuilder: (context, index) {
+                var islem = musteriIslemleri[index];
+                String tarihStr = DateFormat('dd MMMM yyyy, EEEE', 'tr_TR').format(islem.tarih);
+                
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  elevation: 1,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    title: Text(
+                      islem.kategori,
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                    ),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 4.0),
+                      child: Text(
+                        tarihStr,
+                        style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                      ),
+                    ),
+                    trailing: Text(
+                      '${islem.tutar.toStringAsFixed(0)} ₺',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        color: AppColors.primaryDark,
+                      ),
+                    ),
+                    onTap: () => widget.onEdit(islem: islem),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
