@@ -159,7 +159,9 @@ String _capitalizeWords(String text) {
 bool _isStopWord(String normWord) {
   List<String> stopWords = ['temizlik', 'temizligi', 'yikama', 'bakim', 'ilaclama', 'temizleme'];
   for (String stop in stopWords) {
-    if (normWord == stop || _isFuzzyMatch(stop, normWord)) {
+    if (normWord == stop) return true;
+    // Prevent short words (like the surname "temiz") from matching long stop words (like "temizlik")
+    if (normWord.length >= (stop.length * 0.7).ceil() && _isFuzzyMatch(stop, normWord)) {
       return true;
     }
   }
@@ -221,7 +223,7 @@ bool _isCommonName(String normWord) {
     'afet', 'ahu', 'alev', 'aleyna', 'alin', 'almina', 'alya', 'amine',
     'arzu', 'asena', 'asiye', 'asuman', 'aybike', 'ayca', 'aycin',
     'aydan', 'ayfer', 'ayla', 'aylin', 'aysu', 'aysun', 'ayten', 'azra',
-    'bade', 'baha', 'basak', 'bengu', 'berfin', 'berfu', 'berivan',
+    'bade', 'basak', 'bengu', 'berfin', 'berfu', 'berivan',
     'besime', 'betul', 'beyza', 'binnur', 'birgul', 'birsen', 'buket',
     'cagla', 'canan', 'cavidan', 'cemile', 'cennet', 'cevriye', 'ceylan',
     'derin', 'destan', 'dicle', 'didem', 'dilara', 'dilay', 'diler',
@@ -262,10 +264,8 @@ bool _isCommonName(String normWord) {
 
   if (names.contains(normWord)) return true;
 
-  // Also apply fuzzy matching ONLY for long names (>= 5 chars) so misspellings 
-  // like 'faatma' are correctly recognized as names. 
-  // Short names (like 'can', 'ali') are exact-match only to avoid colliding 
-  // with completely unrelated short words (e.g. 'cam' vs 'can').
+  // Apply fuzzy matching ONLY for long names (>= 5 chars).
+  // This prevents short words (e.g. 'cam') from colliding with short names ('can').
   if (normWord.length >= 4) {
     for (String name in names) {
       if (name.length >= 5 && _isFuzzyMatch(name, normWord)) {
@@ -417,13 +417,32 @@ List<ParsedEntry> parseLine(String line) {
 
   String remaining = line;
   List<double> tutarlar = [];
+  String? foundPhone;
+
+  // 0. Extract phone numbers first so they aren't parsed as prices
+  // Matches Turkish formats like 0555 123 45 67, 5551234567, 0 555 123 45 67
+  RegExp phoneRegex = RegExp(r'\b0?\s*[54]\d{2}\s*\d{3}\s*\d{2}\s*\d{2}\b');
+  remaining = remaining.replaceAllMapped(phoneRegex, (match) {
+    foundPhone = match.group(0)!.replaceAll(RegExp(r'\s+'), '');
+    return ' ';
+  });
 
   // 1. Extract ALL amounts
-  RegExp amountRegex = RegExp(r'\b(\d+)\s*(?:tl|₺|lira)?\b', caseSensitive: false);
+  // Add a lookahead to ensure we don't extract random single digits or dates as prices,
+  // unless they are explicitly followed by tl/₺ OR they are a reasonable price > 10.
+  RegExp amountRegex = RegExp(r'\b(\d+)\s*(?:tl|₺|lira)\b', caseSensitive: false);
   remaining = remaining.replaceAllMapped(amountRegex, (match) {
     tutarlar.add(double.tryParse(match.group(1)!) ?? 0);
     return ' ';
   });
+  
+  // Also extract standalone numbers > 10 as prices (e.g., "fatma ev 500")
+  RegExp standaloneAmountRegex = RegExp(r'\b(\d{2,})\b');
+  remaining = remaining.replaceAllMapped(standaloneAmountRegex, (match) {
+    tutarlar.add(double.tryParse(match.group(1)!) ?? 0);
+    return ' ';
+  });
+  
   remaining = remaining.replaceAll(RegExp(r'\s+'), ' ').trim();
 
   // 2. Detect ALL categories
@@ -523,6 +542,12 @@ List<ParsedEntry> parseLine(String line) {
       double tut = (i < tutarlar.length) ? tutarlar[i] : (tutarlar.isNotEmpty ? tutarlar.last : 0.0);
       results.add(ParsedEntry(musteriAdi: musteriAdi, kategori: cat, tutar: tut));
     }
+  }
+
+  // 5. If a phone number was extracted, save it for this client
+  if (foundPhone != null && musteriAdi.isNotEmpty) {
+    musteriTelefonlari[musteriAdi.toLowerCase()] = foundPhone!;
+    saveData();
   }
 
   return results;
