@@ -117,11 +117,45 @@ class _AnaSayfaState extends State<AnaSayfa> {
 
   void _islemDuzenle({Islem? islem}) async {
     if (islem != null) {
-      await Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => GunDetaySayfasi(gun: islem.tarih)),
+      showDialog(
+        context: context,
+        builder: (context) {
+          return AlertDialog(
+            title: const Text('Kayıt Detayı'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Müşteri: ${islem.musteriAdi}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                Text('Kategori: ${islem.kategori.isEmpty ? 'Diğer' : islem.kategori}'),
+                const SizedBox(height: 8),
+                Text('Tutar: ${islem.tutar.toStringAsFixed(0)} ₺'),
+                const SizedBox(height: 8),
+                Text('Tarih: ${DateFormat('dd MMMM yyyy HH:mm', 'tr_TR').format(islem.tarih)}'),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                },
+                child: const Text('İptal'),
+              ),
+              TextButton(
+                onPressed: () {
+                  setState(() {
+                    islemler.removeWhere((i) => i.id == islem.id);
+                  });
+                  saveData();
+                  Navigator.pop(context);
+                },
+                child: const Text('Kaydı Sil', style: TextStyle(color: Colors.red)),
+              ),
+            ],
+          );
+        },
       );
-      setState(() {});
     }
   }
 
@@ -169,6 +203,178 @@ class _AnaSayfaState extends State<AnaSayfa> {
       default:
         return const SizedBox();
     }
+  }
+
+  void _yeniKayitEkle() {
+    DateTime seciliTarih = DateTime.now();
+    String hamMetin = '';
+    List<ParsedEntry> onizlemeListesi = [];
+    final TextEditingController textController = TextEditingController();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (BuildContext context, StateSetter setModalState) {
+            void parseInput(String text) {
+              hamMetin = text;
+              setModalState(() {
+                if (text.trim().isEmpty) {
+                  onizlemeListesi = [];
+                } else {
+                  // We split by newline if user pastes multiple lines, and flatMap the results
+                  List<String> lines = text.split('\n');
+                  onizlemeListesi = lines
+                      .where((line) => line.trim().isNotEmpty)
+                      .expand((line) => parseLine(line, isPreview: true))
+                      .toList();
+                }
+              });
+            }
+
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom,
+                left: 16,
+                right: 16,
+                top: 24,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Akıllı Kayıt Ekle',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  // Tarih Seçimi
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Tarih'),
+                    subtitle: Text(DateFormat('dd MMMM yyyy', 'tr_TR').format(seciliTarih)),
+                    trailing: const Icon(Icons.calendar_today, color: AppColors.primary),
+                    onTap: () async {
+                      DateTime? picked = await showDatePicker(
+                        context: context,
+                        initialDate: seciliTarih,
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime(2030),
+                      );
+                      if (picked != null) {
+                        setModalState(() {
+                          seciliTarih = picked;
+                        });
+                      }
+                    },
+                  ),
+                  const Divider(),
+
+                  TextField(
+                    controller: textController,
+                    maxLines: 3,
+                    minLines: 1,
+                    decoration: InputDecoration(
+                      labelText: 'İşlemi Yazın',
+                      hintText: 'Örn: Ali Bey cam temizliği 500',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      filled: true,
+                      fillColor: Colors.grey.shade100,
+                    ),
+                    onChanged: parseInput,
+                  ),
+                  const SizedBox(height: 16),
+
+                  if (onizlemeListesi.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryLight.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.primaryLight.withValues(alpha: 0.3)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Algılanan Kayıtlar:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.primaryDark)),
+                          const SizedBox(height: 8),
+                          ...onizlemeListesi.map((entry) => Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                    child: Text(
+                                      '${entry.musteriAdi} (${entry.kategori.isEmpty ? 'Diğer' : entry.kategori})${entry.saat.isNotEmpty ? ' - ${entry.saat}' : ''}',
+                                      style: const TextStyle(fontSize: 13),
+                                    ),
+                                ),
+                                Text('${entry.tutar.toStringAsFixed(0)} ₺', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.success)),
+                              ],
+                            ),
+                          )),
+                        ],
+                      ),
+                    ),
+
+                  const SizedBox(height: 24),
+
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
+                    onPressed: onizlemeListesi.isEmpty ? null : () {
+                      setState(() {
+                        // Trigger DB saves for new phones and categories
+                        List<String> lines = hamMetin.split('\n');
+                        for (String line in lines) {
+                          if (line.trim().isNotEmpty) {
+                            parseLine(line, isPreview: false);
+                          }
+                        }
+
+                        int index = 0;
+                        for (var parsed in onizlemeListesi) {
+                          DateTime islemTarihi = seciliTarih;
+                          if (parsed.saat.isNotEmpty) {
+                            List<String> saatParca = parsed.saat.split(':');
+                            if (saatParca.length == 2) {
+                              int saat = int.tryParse(saatParca[0]) ?? 0;
+                              int dakika = int.tryParse(saatParca[1]) ?? 0;
+                              islemTarihi = DateTime(seciliTarih.year, seciliTarih.month, seciliTarih.day, saat, dakika);
+                            }
+                          }
+                          islemler.add(Islem(
+                            id: '${DateTime.now().millisecondsSinceEpoch}_$index',
+                            tarih: islemTarihi,
+                            musteriAdi: parsed.musteriAdi,
+                            kategori: parsed.kategori,
+                            tutar: parsed.tutar,
+                            rawText: hamMetin,
+                          ));
+                          index++;
+                        }
+                      });
+                      saveData();
+                      Navigator.pop(context);
+                    },
+                    child: const Text('Kayıtları Ekle'),
+                  ),
+                  const SizedBox(height: 24),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   @override
@@ -237,6 +443,13 @@ class _AnaSayfaState extends State<AnaSayfa> {
         ],
       ),
       body: _sayfaGetir(),
+      floatingActionButton: _seciliSekme != 0
+          ? FloatingActionButton(
+              onPressed: _yeniKayitEkle,
+              backgroundColor: AppColors.primary,
+              child: const Icon(Icons.add, color: Colors.white),
+            )
+          : null,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _seciliSekme,
         onDestinationSelected: (index) => setState(() => _seciliSekme = index),
@@ -253,7 +466,7 @@ class _AnaSayfaState extends State<AnaSayfa> {
           NavigationDestination(
               icon: Icon(Icons.table_chart_outlined),
               selectedIcon: Icon(Icons.table_chart, color: AppColors.primaryDark),
-              label: 'Kayıtlar'),
+              label: 'Muhasebe'),
           NavigationDestination(
               icon: Icon(Icons.pie_chart_outline),
               selectedIcon: Icon(Icons.pie_chart, color: AppColors.primaryDark),

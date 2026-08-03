@@ -18,89 +18,45 @@ class GunDetaySayfasi extends StatefulWidget {
 class _GunDetaySayfasiState extends State<GunDetaySayfasi> {
   late TextEditingController _textController;
   final FocusNode _focusNode = FocusNode();
-  List<ParsedEntry> _parsedEntries = [];
+
+  String get _tarihKey {
+    return '${widget.gun.year}-${widget.gun.month.toString().padLeft(2, '0')}-${widget.gun.day.toString().padLeft(2, '0')}';
+  }
 
   @override
   void initState() {
     super.initState();
 
-    // Load existing entries for this day
-    final gunIslemleri = islemler
-        .where((i) =>
-            i.tarih.year == widget.gun.year &&
-            i.tarih.month == widget.gun.month &&
-            i.tarih.day == widget.gun.day)
-        .toList()
-      ..sort((a, b) => a.tarih.compareTo(b.tarih));
+    // Load existing notepad entry for this day
+    String text = ajandaNotlari[_tarihKey] ?? '';
 
-    // Reconstruct notepad text from existing entries
-    List<String> lines = gunIslemleri.map((islem) {
-      if (islem.rawText.isNotEmpty) return islem.rawText;
-      // Backward compat: reconstruct from structured fields
-      String line = islem.musteriAdi;
-      if (islem.kategori.isNotEmpty &&
-          !line.toLowerCase().contains(islem.kategori.toLowerCase())) {
-        line += ' ${islem.kategori}';
-      }
-      if (islem.tutar > 0) line += ' ${islem.tutar.toStringAsFixed(0)}';
-      return line;
-    }).toList();
-
-    _textController = TextEditingController(text: lines.join('\n'));
-    _parseText();
+    _textController = TextEditingController(text: text);
 
     // Auto-focus keyboard if the day is empty
-    if (gunIslemleri.isEmpty) {
+    if (text.isEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _focusNode.requestFocus();
       });
     }
   }
 
-  void _parseText() {
-    String text = _textController.text;
-    List<String> lines = text.split('\n');
-    setState(() {
-      _parsedEntries = lines
-          .where((line) => line.trim().isNotEmpty)
-          .expand((line) => parseLine(line))
-          .toList();
-    });
-  }
-
-  double get _toplam => _parsedEntries.fold(0.0, (sum, e) => sum + e.tutar);
   bool _isPopping = false;
 
   void _saveAndClose() {
     if (_isPopping) return;
     _isPopping = true;
     
-    // Remove old entries for this day
-    islemler.removeWhere((i) =>
-        i.tarih.year == widget.gun.year &&
-        i.tarih.month == widget.gun.month &&
-        i.tarih.day == widget.gun.day);
-
-    // Parse each line and create structured entries
-    String text = _textController.text;
-    List<String> lines = text.split('\n');
-    int lineIndex = 0;
-
-    for (String line in lines) {
-      if (line.trim().isNotEmpty) {
-        var parsedList = parseLine(line);
-        for (var parsed in parsedList) {
-          islemler.add(Islem(
-            id: '${widget.gun.millisecondsSinceEpoch}_$lineIndex',
-            tarih: DateTime(
-                widget.gun.year, widget.gun.month, widget.gun.day, 9, lineIndex),
-            musteriAdi:
-                parsed.musteriAdi.isNotEmpty ? parsed.musteriAdi : line.trim(),
-            kategori: parsed.kategori,
-            tutar: parsed.tutar,
-            rawText: line.trim(),
-          ));
-          lineIndex++;
+    String text = _textController.text.trim();
+    if (text.isEmpty) {
+      ajandaNotlari.remove(_tarihKey);
+    } else {
+      ajandaNotlari[_tarihKey] = text;
+      
+      // Trigger parsing to register any new customers automatically
+      List<String> lines = text.split('\n');
+      for (String line in lines) {
+        if (line.trim().isNotEmpty) {
+          parseLine(line, isPreview: false);
         }
       }
     }
@@ -157,29 +113,8 @@ class _GunDetaySayfasiState extends State<GunDetaySayfasi> {
                       fontSize: 16, fontWeight: FontWeight.w600)),
             ],
           ),
-          actions: [
-            if (_parsedEntries.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(right: 16),
-                child: Center(
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: AppColors.success.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      '${_toplam.toStringAsFixed(0)} ₺',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF81C784),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+          actions: const [
+            // Removed fee total display
           ],
         ),
         body: Column(
@@ -187,13 +122,10 @@ class _GunDetaySayfasiState extends State<GunDetaySayfasi> {
             // ---- Notepad text area ----
             Expanded(
               child: Container(
-                margin: EdgeInsets.fromLTRB(
-                    12, 12, 12, _parsedEntries.isNotEmpty ? 0 : 12),
+                margin: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
-                  borderRadius: _parsedEntries.isNotEmpty
-                      ? const BorderRadius.vertical(top: Radius.circular(12))
-                      : BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppColors.border),
                   boxShadow: const [
                     BoxShadow(
@@ -210,7 +142,7 @@ class _GunDetaySayfasiState extends State<GunDetaySayfasi> {
                   textAlignVertical: TextAlignVertical.top,
                   decoration: InputDecoration(
                     hintText:
-                        'Her satıra bir kayıt yazın...\n\nÖrnek:\nAhmet Bey cam temizliği 500\nMehmet koltuk yıkama 300',
+                        'Her satıra bir kayıt yazın...\n\nÖrnek:\nAhmet Bey cam temizliği\nMehmet koltuk yıkama saat 14:00',
                     hintStyle: TextStyle(
                         color: Colors.grey.shade400,
                         fontSize: 14,
@@ -220,108 +152,9 @@ class _GunDetaySayfasiState extends State<GunDetaySayfasi> {
                   ),
                   style: const TextStyle(
                       fontSize: 15, height: 1.8, color: AppColors.textPrimary),
-                  onChanged: (_) => _parseText(),
                 ),
               ),
             ),
-
-            // ---- Live parsed preview panel ----
-            if (_parsedEntries.isNotEmpty)
-              Container(
-                margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryDark.withValues(alpha: 0.03),
-                  borderRadius:
-                      const BorderRadius.vertical(bottom: Radius.circular(12)),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ..._parsedEntries.map((entry) {
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              margin: const EdgeInsets.only(right: 8),
-                              decoration: BoxDecoration(
-                                color: entry.kategori.isNotEmpty
-                                    ? AppColors.primaryLight.withValues(alpha: 0.1)
-                                    : Colors.orange.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (entry.kategori.isEmpty)
-                                    const Padding(
-                                      padding: EdgeInsets.only(right: 4),
-                                      child: Icon(Icons.warning_amber_rounded, size: 12, color: Colors.orange),
-                                    ),
-                                  Text(
-                                    entry.kategori.isNotEmpty ? entry.kategori : 'Diğer',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: entry.kategori.isNotEmpty ? AppColors.primary : Colors.orange.shade700,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Expanded(
-                              child: Text(
-                                entry.musteriAdi,
-                                style: const TextStyle(
-                                    fontSize: 13, fontWeight: FontWeight.w500),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (entry.tutar > 0)
-                              Text(
-                                '${entry.tutar.toStringAsFixed(0)} ₺',
-                                style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.success),
-                              ),
-                          ],
-                        ),
-                      );
-                    }),
-                    if (_parsedEntries.length > 1)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Container(
-                          padding: const EdgeInsets.only(top: 6),
-                          decoration: BoxDecoration(
-                            border: Border(
-                                top: BorderSide(color: Colors.grey.shade300)),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text('${_parsedEntries.length} kayıt',
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.grey.shade500)),
-                              Text(
-                                  'Toplam: ${_toplam.toStringAsFixed(0)} ₺',
-                                  style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.success)),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
           ],
         ),
       ),
@@ -352,22 +185,18 @@ class AjandaEkrani extends StatelessWidget {
 
     List<Widget> gunKartlari = [];
     for (var gun in gunler) {
-      List<Islem> gununIslemleri = islemler.where((islem) {
-        bool tarihUyuyor = islem.tarih.year == gun.year &&
-            islem.tarih.month == gun.month &&
-            islem.tarih.day == gun.day;
-        bool aramaUyuyor =
-            aramaMetni.isEmpty || islem.musteriAdi.toLowerCase().contains(aramaMetni);
-        return tarihUyuyor && aramaUyuyor;
-      }).toList();
+      String tarihKey = '${gun.year}-${gun.month.toString().padLeft(2, '0')}-${gun.day.toString().padLeft(2, '0')}';
+      String? gununNotu = ajandaNotlari[tarihKey];
 
-      if (aramaMetni.isNotEmpty && gununIslemleri.isEmpty) continue;
-
-      gununIslemleri.sort((a, b) => a.tarih.compareTo(b.tarih));
+      if (aramaMetni.isNotEmpty) {
+        if (gununNotu == null || !gununNotu.toLowerCase().contains(aramaMetni)) {
+          continue;
+        }
+      }
 
       gunKartlari.add(_GunKarti(
         gun: gun,
-        gununIslemleri: gununIslemleri,
+        gununNotu: gununNotu,
         onDataChanged: onDataChanged,
       ));
     }
@@ -404,12 +233,12 @@ class AjandaEkrani extends StatelessWidget {
 // =============================================================================
 class _GunKarti extends StatelessWidget {
   final DateTime gun;
-  final List<Islem> gununIslemleri;
+  final String? gununNotu;
   final VoidCallback onDataChanged;
 
   const _GunKarti({
     required this.gun,
-    required this.gununIslemleri,
+    this.gununNotu,
     required this.onDataChanged,
   });
 
@@ -419,8 +248,6 @@ class _GunKarti extends StatelessWidget {
         (MediaQuery.of(context).size.width / 2).clamp(150.0, 300.0) - 12;
     List<String> gunlerAdi = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
     String gunAdi = gunlerAdi[gun.weekday - 1];
-
-    double toplam = gununIslemleri.fold(0.0, (sum, islem) => sum + islem.tutar);
 
     final now = DateTime.now();
     final bugunMu =
@@ -478,7 +305,7 @@ class _GunKarti extends StatelessWidget {
                 ),
               ),
               // Content
-              if (gununIslemleri.isEmpty)
+              if (gununNotu == null || gununNotu!.trim().isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 20),
                   child: Center(
@@ -488,71 +315,80 @@ class _GunKarti extends StatelessWidget {
               else
                 Padding(
                   padding: const EdgeInsets.all(8),
-                  child: Column(
-                    children: [
-                      ...gununIslemleri.map((islem) {
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 2),
-                          child: Row(
-                            children: [
-                              Text(
-                                DateFormat('HH:mm').format(islem.tarih),
-                                style: TextStyle(
-                                    fontSize: 10,
-                                    color: Colors.grey.shade500,
-                                    fontWeight: FontWeight.w500),
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  islem.musteriAdi,
-                                  style: const TextStyle(
-                                      fontSize: 11, fontWeight: FontWeight.w500),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              Text(
-                                '${islem.tutar.toStringAsFixed(0)}₺',
-                                style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.success),
-                              ),
-                            ],
-                          ),
-                        );
-                      }),
-                      // Daily total
-                      if (gununIslemleri.length > 1)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Container(
-                            padding: const EdgeInsets.only(top: 4),
-                            decoration: BoxDecoration(
-                              border:
-                                  Border(top: BorderSide(color: Colors.grey.shade200)),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                Text(
-                                  '${toplam.toStringAsFixed(0)}₺',
-                                  style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.success),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
+                  child: _buildNotPreview(context, gununNotu!),
                 ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildNotPreview(BuildContext context, String not) {
+    List<String> lines = not.split('\n');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: lines.take(4).map((line) {
+        if (line.trim().isEmpty) return const SizedBox.shrink();
+        
+        List<ParsedEntry> results = parseLine(line, isPreview: true);
+        if (results.isEmpty || results.every((r) => r.kategori.isEmpty || r.kategori == 'Diğer')) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 4.0),
+            child: Text(
+              line, 
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500), 
+              maxLines: 1, 
+              overflow: TextOverflow.ellipsis
+            ),
+          );
+        }
+
+        List<InlineSpan> spans = [];
+        String musteri = results[0].musteriAdi;
+        spans.add(TextSpan(
+          text: '${musteri.isEmpty ? '?' : musteri} ',
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textPrimary),
+        ));
+
+        for (var r in results) {
+          if (r.kategori.isNotEmpty && r.kategori != 'Diğer') {
+            spans.add(
+              WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: Container(
+                  margin: const EdgeInsets.only(right: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    r.kategori,
+                    style: const TextStyle(fontSize: 9, color: Colors.white, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+            );
+          }
+        }
+        
+        if (results[0].saat.isNotEmpty) {
+          spans.add(TextSpan(
+            text: ' ${results[0].saat}',
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primaryDark),
+          ));
+        }
+
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 4.0),
+          child: RichText(
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            text: TextSpan(children: spans),
+          ),
+        );
+      }).toList(),
     );
   }
 }
@@ -853,6 +689,7 @@ class _KategorilerTab extends StatelessWidget {
                                 MaterialPageRoute(
                                   builder: (context) => OzetDetaySayfasi(
                                     tarihAraligi: aralik,
+                                    kategoriFiltresi: kategori,
                                     title: '$kategori — $ay',
                                     onEdit: onEdit,
                                   ),
@@ -921,6 +758,7 @@ class TabloEkrani extends StatelessWidget {
   final String aramaMetni;
   final DateTime? filtreTarihi;
   final DateTimeRange? tarihAraligi;
+  final String? kategoriFiltresi;
   final Function({Islem? islem}) onEdit;
 
   const TabloEkrani({
@@ -928,6 +766,7 @@ class TabloEkrani extends StatelessWidget {
     required this.aramaMetni,
     this.filtreTarihi,
     this.tarihAraligi,
+    this.kategoriFiltresi,
     required this.onEdit,
   });
 
@@ -949,7 +788,17 @@ class TabloEkrani extends StatelessWidget {
         tarihUyuyor = true;
       }
 
-      return isimUyuyor && tarihUyuyor;
+      bool kategoriUyuyor = true;
+      if (kategoriFiltresi != null) {
+        // If the entry has no category, it goes under "Diğer". So if filter is "Diğer", we check for empty.
+        if (kategoriFiltresi == 'Diğer') {
+          kategoriUyuyor = islem.kategori.isEmpty;
+        } else {
+          kategoriUyuyor = islem.kategori == kategoriFiltresi;
+        }
+      }
+
+      return isimUyuyor && tarihUyuyor && kategoriUyuyor;
     }).toList();
 
     filtrelenmisIslemler.sort((a, b) => b.tarih.compareTo(a.tarih));
@@ -1118,10 +967,10 @@ class OzetEkrani extends StatelessWidget {
               unselectedLabelColor: AppColors.textSecondary,
               indicatorColor: AppColors.primaryDark,
               indicatorWeight: 2.5,
-              labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+              labelStyle: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
               unselectedLabelStyle:
-                  const TextStyle(fontWeight: FontWeight.w400, fontSize: 14),
-              tabs: const [
+                  TextStyle(fontWeight: FontWeight.w400, fontSize: 14),
+              tabs: [
                 Tab(text: 'Aylık Özet'),
                 Tab(text: 'Yıllık Özet'),
               ],
@@ -1357,12 +1206,14 @@ class _YillikOzetView extends StatelessWidget {
 // =============================================================================
 class OzetDetaySayfasi extends StatelessWidget {
   final DateTimeRange tarihAraligi;
+  final String? kategoriFiltresi;
   final String title;
   final Function({Islem? islem}) onEdit;
 
   const OzetDetaySayfasi(
       {super.key,
       required this.tarihAraligi,
+      this.kategoriFiltresi,
       required this.title,
       required this.onEdit});
 
@@ -1379,6 +1230,7 @@ class OzetDetaySayfasi extends StatelessWidget {
       body: TabloEkrani(
         aramaMetni: '',
         tarihAraligi: tarihAraligi,
+        kategoriFiltresi: kategoriFiltresi,
         onEdit: onEdit,
       ),
     );
@@ -1561,12 +1413,6 @@ class _MusterilerEkraniState extends State<MusterilerEkrani> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: AppColors.primaryDark,
-        foregroundColor: Colors.white,
-        onPressed: _yeniMusteriEkle,
-        child: const Icon(Icons.person_add),
-      ),
       body: musteriListesi.isEmpty
         ? Center(
             child: Column(
@@ -1590,10 +1436,33 @@ class _MusterilerEkraniState extends State<MusterilerEkrani> {
           )
         : ListView.separated(
             padding: const EdgeInsets.only(left: 12, right: 12, top: 12, bottom: 80),
-            itemCount: musteriListesi.length,
-            separatorBuilder: (context, index) => const Divider(height: 1, indent: 64),
+            itemCount: musteriListesi.length + 1,
+            separatorBuilder: (context, index) => index == 0 ? const SizedBox(height: 8) : const Divider(height: 1, indent: 64),
             itemBuilder: (context, index) {
-              var musteri = musteriListesi[index];
+              if (index == 0) {
+                return InkWell(
+                  onTap: _yeniMusteriEkle,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.primaryLight.withValues(alpha: 0.3)),
+                    ),
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.person_add, color: AppColors.primaryDark),
+                        SizedBox(width: 8),
+                        Text('Yeni Müşteri Ekle', style: TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.bold, fontSize: 16)),
+                      ],
+                    ),
+                  ),
+                );
+              }
+
+              var musteri = musteriListesi[index - 1];
               String ad = musteri['orijinalAd'];
               
               return ListTile(
@@ -1641,6 +1510,13 @@ class MusteriDetaySayfasi extends StatefulWidget {
 }
 
 class _MusteriDetaySayfasiState extends State<MusteriDetaySayfasi> {
+  late String _aktifMusteriAdi;
+
+  @override
+  void initState() {
+    super.initState();
+    _aktifMusteriAdi = widget.musteriAdi;
+  }
   void _telefonNumarasiEkle(String mevcutTelefon) {
     TextEditingController telController = TextEditingController(text: mevcutTelefon);
     
@@ -1664,7 +1540,7 @@ class _MusteriDetaySayfasiState extends State<MusteriDetaySayfasi> {
             ElevatedButton(
               onPressed: () {
                 setState(() {
-                  musteriTelefonlari[widget.musteriAdi.toLowerCase()] = telController.text.trim();
+                  musteriTelefonlari[_aktifMusteriAdi.toLowerCase()] = telController.text.trim();
                   saveData();
                 });
                 Navigator.pop(context);
@@ -1677,9 +1553,66 @@ class _MusteriDetaySayfasiState extends State<MusteriDetaySayfasi> {
     );
   }
 
+  void _musteriAdiDuzenle() {
+    TextEditingController adController = TextEditingController(text: _aktifMusteriAdi);
+    
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Müşteri Adını Düzenle'),
+          content: TextField(
+            controller: adController,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              hintText: 'Yeni müşteri adı',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('İPTAL'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                String yeniAd = adController.text.trim();
+                if (yeniAd.isNotEmpty && yeniAd.toLowerCase() != _aktifMusteriAdi.toLowerCase()) {
+                  setState(() {
+                    String eskiAdLower = _aktifMusteriAdi.toLowerCase();
+                    String yeniAdLower = yeniAd.toLowerCase();
+                    
+                    // Transfer phone number
+                    if (musteriTelefonlari.containsKey(eskiAdLower)) {
+                      musteriTelefonlari[yeniAdLower] = musteriTelefonlari[eskiAdLower]!;
+                      musteriTelefonlari.remove(eskiAdLower);
+                    } else if (!musteriTelefonlari.containsKey(yeniAdLower)) {
+                      musteriTelefonlari[yeniAdLower] = '';
+                    }
+
+                    // Update all jobs
+                    for (var islem in islemler) {
+                      if (islem.musteriAdi.toLowerCase() == eskiAdLower) {
+                        islem.musteriAdi = yeniAd;
+                      }
+                    }
+                    
+                    _aktifMusteriAdi = yeniAd;
+                    saveData();
+                  });
+                }
+                Navigator.pop(context);
+              },
+              child: const Text('KAYDET'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    String nameLower = widget.musteriAdi.toLowerCase();
+    String nameLower = _aktifMusteriAdi.toLowerCase();
     String telefon = musteriTelefonlari[nameLower] ?? '';
     
     // Get all jobs for this customer
@@ -1694,11 +1627,50 @@ class _MusteriDetaySayfasiState extends State<MusteriDetaySayfasi> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(widget.musteriAdi),
+        title: Text(_aktifMusteriAdi),
         backgroundColor: AppColors.primaryDark,
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.edit, color: Colors.white),
+            tooltip: 'İsmi Düzenle',
+            onPressed: _musteriAdiDuzenle,
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete, color: Colors.redAccent),
+            tooltip: 'Müşteriyi Sil',
+            onPressed: () {
+              showDialog(
+                context: context,
+                builder: (context) {
+                  return AlertDialog(
+                    title: const Text('Müşteriyi Sil'),
+                    content: const Text('Bu müşteriyi ve müşteriye ait TÜM işlemleri silmek istediğinize emin misiniz? Bu işlem geri alınamaz.'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('İPTAL'),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          // Remove from musteriTelefonlari
+                          musteriTelefonlari.remove(_aktifMusteriAdi.toLowerCase());
+                          // Remove all jobs for this customer
+                          islemler.removeWhere((i) => i.musteriAdi.toLowerCase() == _aktifMusteriAdi.toLowerCase());
+                          saveData();
+                          
+                          Navigator.pop(context); // close dialog
+                          Navigator.pop(context); // close detay sayfasi
+                        },
+                        child: const Text('SİL', style: TextStyle(color: Colors.red)),
+                      ),
+                    ],
+                  );
+                },
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.phone),
             onPressed: () async {
@@ -1740,7 +1712,7 @@ class _MusteriDetaySayfasiState extends State<MusteriDetaySayfasi> {
                   backgroundColor: Colors.white24,
                   foregroundColor: Colors.white,
                   child: Text(
-                    widget.musteriAdi.isNotEmpty ? widget.musteriAdi[0].toUpperCase() : '?',
+                    _aktifMusteriAdi.isNotEmpty ? _aktifMusteriAdi[0].toUpperCase() : '?',
                     style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -1800,6 +1772,9 @@ class _MusteriDetaySayfasiState extends State<MusteriDetaySayfasi> {
               itemBuilder: (context, index) {
                 var islem = musteriIslemleri[index];
                 String tarihStr = DateFormat('dd MMMM yyyy, EEEE', 'tr_TR').format(islem.tarih);
+                if (islem.tarih.hour != 0 || islem.tarih.minute != 0) {
+                  tarihStr += ' - ${DateFormat('HH:mm').format(islem.tarih)}';
+                }
                 
                 return Card(
                   margin: const EdgeInsets.only(bottom: 8),

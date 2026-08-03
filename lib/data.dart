@@ -1,10 +1,10 @@
-import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
-
+import 'package:firebase_auth/firebase_auth.dart';
 // Global data lists
 List<Islem> islemler = [];
 List<String> kategoriler = [];
 Map<String, String> musteriTelefonlari = {}; // Key: lowercase customer name, Value: phone number
+Map<String, String> ajandaNotlari = {}; // Key: yyyy-MM-dd, Value: raw notepad text
 
 // Default categories if no file exists
 final List<String> _defaultKategoriler = [
@@ -17,13 +17,17 @@ Future<void> loadData() async {
   try {
     // Enable offline persistence
     FirebaseFirestore.instance.settings = const Settings(persistenceEnabled: true);
+    
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
 
-    final docSnapshot = await FirebaseFirestore.instance.collection('app_data').doc('main').get();
+    final docSnapshot = await FirebaseFirestore.instance.collection('app_data').doc(user.uid).get();
 
     if (!docSnapshot.exists) {
       islemler = [];
       kategoriler = List.from(_defaultKategoriler);
       musteriTelefonlari = {};
+      ajandaNotlari = {};
       await saveData();
       return;
     }
@@ -49,22 +53,33 @@ Future<void> loadData() async {
     } else {
       musteriTelefonlari = {};
     }
+
+    if (data['ajandaNotlari'] != null) {
+      ajandaNotlari = Map<String, String>.from(data['ajandaNotlari']);
+    } else {
+      ajandaNotlari = {};
+    }
   } catch (e) {
     // In case of error (e.g., total network failure on very first launch), load default data
     islemler = [];
     kategoriler = List.from(_defaultKategoriler);
     musteriTelefonlari = {};
+    ajandaNotlari = {};
   }
 }
 
 Future<void> saveData() async {
   try {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
     final data = {
       'kategoriler': kategoriler,
       'islemler': islemler.map((islem) => islem.toJson()).toList(),
       'musteriTelefonlari': musteriTelefonlari,
+      'ajandaNotlari': ajandaNotlari,
     };
-    await FirebaseFirestore.instance.collection('app_data').doc('main').set(data);
+    await FirebaseFirestore.instance.collection('app_data').doc(user.uid).set(data);
   } catch (e) {
     print('Error saving data to Firestore: $e');
   }
@@ -405,11 +420,12 @@ class ParsedEntry {
   final String musteriAdi;
   final String kategori;
   final double tutar;
+  final String saat;
 
-  ParsedEntry({required this.musteriAdi, required this.kategori, required this.tutar});
+  ParsedEntry({required this.musteriAdi, required this.kategori, required this.tutar, this.saat = ''});
 }
 
-List<ParsedEntry> parseLine(String line) {
+List<ParsedEntry> parseLine(String line, {bool isPreview = false}) {
   line = line.trim();
   if (line.isEmpty) {
     return [];
@@ -427,20 +443,42 @@ List<ParsedEntry> parseLine(String line) {
     return ' ';
   });
 
-  // 1. Extract ALL amounts
-  // Add a lookahead to ensure we don't extract random single digits or dates as prices,
-  // unless they are explicitly followed by tl/₺ OR they are a reasonable price > 10.
+  // 1. Extract amounts with explicit currencies (e.g. 500 tl, 50 ₺)
   RegExp amountRegex = RegExp(r'\b(\d+)\s*(?:tl|₺|lira)\b', caseSensitive: false);
   remaining = remaining.replaceAllMapped(amountRegex, (match) {
     tutarlar.add(double.tryParse(match.group(1)!) ?? 0);
     return ' ';
   });
   
-  // Also extract standalone numbers > 10 as prices (e.g., "fatma ev 500")
-  RegExp standaloneAmountRegex = RegExp(r'\b(\d{2,})\b');
-  remaining = remaining.replaceAllMapped(standaloneAmountRegex, (match) {
-    tutarlar.add(double.tryParse(match.group(1)!) ?? 0);
+  // 2. Extract explicit time formats (14:00, 14.30, saat 14)
+  String foundSaat = '';
+  RegExp timeRegex1 = RegExp(r'\b([0-1]?[0-9]|2[0-3])[:.]([0-5][0-9])\b');
+  remaining = remaining.replaceAllMapped(timeRegex1, (match) {
+    foundSaat = '${match.group(1)!.padLeft(2, '0')}:${match.group(2)}';
     return ' ';
+  });
+  
+  if (foundSaat.isEmpty) {
+    RegExp timeRegex2 = RegExp(r'\bsaat\s+([0-1]?[0-9]|2[0-3])\b', caseSensitive: false);
+    remaining = remaining.replaceAllMapped(timeRegex2, (match) {
+      foundSaat = '${match.group(1)!.padLeft(2, '0')}:00';
+      return ' ';
+    });
+  }
+
+  // 3. Extract standalone numbers
+  // If >= 50, assume it's a price. If <= 24, assume it's a time (if time not found yet).
+  RegExp standaloneNumRegex = RegExp(r'\b(\d+)\b');
+  remaining = remaining.replaceAllMapped(standaloneNumRegex, (match) {
+    int num = int.tryParse(match.group(1)!) ?? 0;
+    if (num >= 50) {
+      tutarlar.add(num.toDouble());
+      return ' ';
+    } else if (num <= 24 && foundSaat.isEmpty) {
+      foundSaat = '${num.toString().padLeft(2, '0')}:00';
+      return ' ';
+    }
+    return match.group(0)!; // Keep it if it's like 25-49, but this is rare
   });
   
   remaining = remaining.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -484,8 +522,10 @@ List<ParsedEntry> parseLine(String line) {
             tekilKategori = _capitalizeWords(words[i]);
           }
           if (!kategoriler.contains(tekilKategori)) {
-            kategoriler.add(tekilKategori);
-            saveData(); 
+            if (!isPreview) {
+              kategoriler.add(tekilKategori);
+              saveData();
+            }
           }
           bulunanKategoriler.add(tekilKategori);
           break;
@@ -530,23 +570,30 @@ List<ParsedEntry> parseLine(String line) {
   if (bulunanKategoriler.length > 1 && tutarlar.length == 1) {
     // 1 combined price for multiple jobs -> "Çoklu İşler"
     if (!kategoriler.contains('Çoklu İşler')) {
-      kategoriler.add('Çoklu İşler');
-      saveData();
+      if (!isPreview) {
+        kategoriler.add('Çoklu İşler');
+        saveData();
+      }
     }
-    results.add(ParsedEntry(musteriAdi: musteriAdi, kategori: 'Çoklu İşler', tutar: tutarlar[0]));
+    results.add(ParsedEntry(musteriAdi: musteriAdi, kategori: 'Çoklu İşler', tutar: tutarlar[0], saat: foundSaat));
   } else {
     // 1-to-1 matching or single item
     int count = (bulunanKategoriler.length > tutarlar.length) ? bulunanKategoriler.length : tutarlar.length;
+    if (count == 0) count = 1; // if both empty, create at least 1 entry
     for (int i = 0; i < count; i++) {
       String cat = (i < bulunanKategoriler.length) ? bulunanKategoriler[i] : (bulunanKategoriler.isNotEmpty ? bulunanKategoriler.last : '');
       double tut = (i < tutarlar.length) ? tutarlar[i] : (tutarlar.isNotEmpty ? tutarlar.last : 0.0);
-      results.add(ParsedEntry(musteriAdi: musteriAdi, kategori: cat, tutar: tut));
+      results.add(ParsedEntry(musteriAdi: musteriAdi, kategori: cat, tutar: tut, saat: foundSaat));
     }
   }
 
-  // 5. If a phone number was extracted, save it for this client
-  if (foundPhone != null && musteriAdi.isNotEmpty) {
-    musteriTelefonlari[musteriAdi.toLowerCase()] = foundPhone!;
+  // 5. If a phone number was extracted, save it for this client, otherwise just register them
+  if (musteriAdi.isNotEmpty && !isPreview) {
+    if (foundPhone != null) {
+      musteriTelefonlari[musteriAdi.toLowerCase()] = foundPhone!;
+    } else if (!musteriTelefonlari.containsKey(musteriAdi.toLowerCase())) {
+      musteriTelefonlari[musteriAdi.toLowerCase()] = '';
+    }
     saveData();
   }
 

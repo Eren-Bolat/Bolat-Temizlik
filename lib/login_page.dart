@@ -18,6 +18,23 @@ class _LoginPageState extends State<LoginPage> {
   bool _obscurePassword = true;
 
   Future<void> _submit() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    // Input validation
+    if (email.isEmpty) {
+      setState(() => _errorMessage = 'Lütfen e-posta adresinizi girin.');
+      return;
+    }
+    if (password.isEmpty) {
+      setState(() => _errorMessage = 'Lütfen şifrenizi girin.');
+      return;
+    }
+    if (!_isLogin && password.length < 6) {
+      setState(() => _errorMessage = 'Şifre en az 6 karakter olmalıdır.');
+      return;
+    }
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -26,13 +43,13 @@ class _LoginPageState extends State<LoginPage> {
     try {
       if (_isLogin) {
         await FirebaseAuth.instance.signInWithEmailAndPassword(
-          email: _emailController.text.trim(),
-          password: _passwordController.text,
+          email: email,
+          password: password,
         );
       } else {
         await FirebaseAuth.instance.createUserWithEmailAndPassword(
-          email: _emailController.text.trim(),
-          password: _passwordController.text,
+          email: email,
+          password: password,
         );
       }
       // AuthState builder in main.dart handles navigation
@@ -64,12 +81,19 @@ class _LoginPageState extends State<LoginPage> {
             _errorMessage = 'E-posta veya şifre hatalı.';
             break;
           default:
-            _errorMessage = 'Bir hata oluştu: ${e.message}';
+            _errorMessage = 'Bir hata oluştu. Lütfen internet bağlantınızı kontrol edip tekrar deneyin.';
         }
       });
     } catch (e) {
       setState(() {
-        _errorMessage = 'Bilinmeyen bir hata oluştu.';
+        final errorStr = e.toString();
+        if (errorStr.contains('pigeon') || errorStr.contains('PlatformException') || errorStr.contains('MissingPluginException')) {
+          _errorMessage = 'Bağlantı hatası oluştu. Lütfen uygulamayı kapatıp tekrar açın ve internet bağlantınızı kontrol edin.';
+        } else if (errorStr.contains('network') || errorStr.contains('timeout')) {
+          _errorMessage = 'İnternet bağlantınızı kontrol edin.';
+        } else {
+          _errorMessage = 'Bir hata oluştu. Lütfen tekrar deneyin.';
+        }
       });
     } finally {
       if (mounted) {
