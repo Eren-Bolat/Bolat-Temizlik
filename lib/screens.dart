@@ -127,11 +127,11 @@ class _GunDetaySayfasiState extends State<GunDetaySayfasi> {
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppColors.border),
-                  boxShadow: const [
+                  boxShadow: [
                     BoxShadow(
                         color: AppColors.cardShadow,
                         blurRadius: 4,
-                        offset: Offset(0, 1)),
+                        offset: const Offset(0, 1)),
                   ],
                 ),
                 child: TextField(
@@ -150,7 +150,7 @@ class _GunDetaySayfasiState extends State<GunDetaySayfasi> {
                     border: InputBorder.none,
                     contentPadding: const EdgeInsets.all(16),
                   ),
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 15, height: 1.8, color: AppColors.textPrimary),
                 ),
               ),
@@ -165,12 +165,12 @@ class _GunDetaySayfasiState extends State<GunDetaySayfasi> {
 // =============================================================================
 // AJANDA EKRANI — Calendar-style agenda view
 // =============================================================================
-class AjandaEkrani extends StatelessWidget {
+class EskiAjandaEkrani extends StatelessWidget {
   final String aramaMetni;
   final DateTime? filtreTarihi;
   final VoidCallback onDataChanged;
 
-  const AjandaEkrani({
+  const EskiAjandaEkrani({
     super.key,
     required this.aramaMetni,
     this.filtreTarihi,
@@ -271,11 +271,11 @@ class _GunKarti extends StatelessWidget {
               color: bugunMu ? AppColors.primaryLight : AppColors.border,
               width: bugunMu ? 2 : 1,
             ),
-            boxShadow: const [
+            boxShadow: [
               BoxShadow(
                   color: AppColors.cardShadow,
                   blurRadius: 4,
-                  offset: Offset(0, 1)),
+                  offset: const Offset(0, 1)),
             ],
           ),
           clipBehavior: Clip.antiAlias,
@@ -348,7 +348,7 @@ class _GunKarti extends StatelessWidget {
         String musteri = results[0].musteriAdi;
         spans.add(TextSpan(
           text: '${musteri.isEmpty ? '?' : musteri} ',
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textPrimary),
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textPrimary),
         ));
 
         for (var r in results) {
@@ -376,7 +376,7 @@ class _GunKarti extends StatelessWidget {
         if (results[0].saat.isNotEmpty) {
           spans.add(TextSpan(
             text: ' ${results[0].saat}',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primaryDark),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primaryDark),
           ));
         }
 
@@ -527,13 +527,13 @@ class _KategorilerTab extends StatelessWidget {
         // Summary Header
         Container(
           padding: const EdgeInsets.all(16),
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColors.primaryDark,
             boxShadow: [
               BoxShadow(
                   color: AppColors.cardShadow,
                   blurRadius: 4,
-                  offset: Offset(0, 2)),
+                  offset: const Offset(0, 2)),
             ],
           ),
           child: Row(
@@ -616,11 +616,11 @@ class _KategorilerTab extends StatelessWidget {
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: AppColors.border),
-                  boxShadow: const [
+                  boxShadow: [
                     BoxShadow(
                         color: AppColors.cardShadow,
                         blurRadius: 4,
-                        offset: Offset(0, 1)),
+                        offset: const Offset(0, 1)),
                   ],
                 ),
                 clipBehavior: Clip.antiAlias,
@@ -646,7 +646,7 @@ class _KategorilerTab extends StatelessWidget {
                         ),
                         Text(
                           '${kategoriToplam.toStringAsFixed(0)} ₺',
-                          style: const TextStyle(
+                          style: TextStyle(
                               color: AppColors.success,
                               fontWeight: FontWeight.w900,
                               fontSize: 16),
@@ -657,7 +657,7 @@ class _KategorilerTab extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
                         '${kategoriIslemleri.length} işlem',
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: AppColors.textSecondary,
                             fontSize: 13,
                             fontWeight: FontWeight.w500),
@@ -711,13 +711,13 @@ class _KategorilerTab extends StatelessWidget {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(ay,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                               fontSize: 14,
                                               fontWeight: FontWeight.w600,
                                               color: AppColors.textPrimary)),
                                       const SizedBox(height: 2),
                                       Text('$sayi işlem',
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                               fontSize: 12,
                                               color: AppColors.textSecondary,
                                               fontWeight: FontWeight.w500)),
@@ -726,7 +726,7 @@ class _KategorilerTab extends StatelessWidget {
                                 ),
                                 Text(
                                   '${toplam.toStringAsFixed(0)} ₺',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       color: AppColors.success,
                                       fontWeight: FontWeight.w700,
                                       fontSize: 15),
@@ -826,7 +826,7 @@ class TabloEkrani extends StatelessWidget {
         Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColors.surface,
             border: Border(bottom: BorderSide(color: AppColors.border)),
           ),
@@ -835,14 +835,14 @@ class TabloEkrani extends StatelessWidget {
             children: [
               Text(
                 '${filtrelenmisIslemler.length} kayıt',
-                style: const TextStyle(
+                style: TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 13,
                     fontWeight: FontWeight.w500),
               ),
               Text(
                 'Toplam: ${toplam.toStringAsFixed(0)} ₺',
-                style: const TextStyle(
+                style: TextStyle(
                     color: AppColors.success,
                     fontSize: 15,
                     fontWeight: FontWeight.bold),
@@ -903,7 +903,7 @@ class TabloEkrani extends StatelessWidget {
                                       borderRadius: BorderRadius.circular(4),
                                     ),
                                     child: Text(kategoriStr,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                             fontSize: 11,
                                             color: AppColors.primary,
                                             fontWeight: FontWeight.w500)),
@@ -915,7 +915,7 @@ class TabloEkrani extends StatelessWidget {
                         ),
                         Text(
                           '${islem.tutar.toStringAsFixed(0)} ₺',
-                          style: const TextStyle(
+                          style: TextStyle(
                               color: AppColors.success,
                               fontWeight: FontWeight.bold,
                               fontSize: 15),
@@ -962,15 +962,15 @@ class OzetEkrani extends StatelessWidget {
         children: [
           Container(
             color: AppColors.surface,
-            child: const TabBar(
+            child: TabBar(
               labelColor: AppColors.primaryDark,
               unselectedLabelColor: AppColors.textSecondary,
               indicatorColor: AppColors.primaryDark,
               indicatorWeight: 2.5,
-              labelStyle: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+              labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
               unselectedLabelStyle:
-                  TextStyle(fontWeight: FontWeight.w400, fontSize: 14),
-              tabs: [
+                  const TextStyle(fontWeight: FontWeight.w400, fontSize: 14),
+              tabs: const [
                 Tab(text: 'Aylık Özet'),
                 Tab(text: 'Yıllık Özet'),
               ],
@@ -1075,14 +1075,14 @@ class _AylikOzetView extends StatelessWidget {
                                 fontWeight: FontWeight.w600, fontSize: 15)),
                         const SizedBox(height: 2),
                         Text('$sayi kayıt',
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 12, color: AppColors.textSecondary)),
                       ],
                     ),
                   ),
                   Text(
                     '${toplam.toStringAsFixed(0)} ₺',
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: AppColors.success,
                         fontWeight: FontWeight.bold,
                         fontSize: 16),
@@ -1176,14 +1176,14 @@ class _YillikOzetView extends StatelessWidget {
                                 fontWeight: FontWeight.w600, fontSize: 15)),
                         const SizedBox(height: 2),
                         Text('$sayi kayıt',
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 12, color: AppColors.textSecondary)),
                       ],
                     ),
                   ),
                   Text(
                     '${toplam.toStringAsFixed(0)} ₺',
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: AppColors.success,
                         fontWeight: FontWeight.bold,
                         fontSize: 16),
@@ -1450,12 +1450,12 @@ class _MusterilerEkraniState extends State<MusterilerEkrani> {
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: AppColors.primaryLight.withValues(alpha: 0.3)),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.person_add, color: AppColors.primaryDark),
-                        SizedBox(width: 8),
-                        Text('Yeni Müşteri Ekle', style: TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.bold, fontSize: 16)),
+                        Icon(Icons.person_add, color: AppColors.primaryLight),
+                        const SizedBox(width: 8),
+                        Text('Yeni Müşteri Ekle', style: TextStyle(color: AppColors.primaryLight, fontWeight: FontWeight.bold, fontSize: 16)),
                       ],
                     ),
                   ),
@@ -1472,7 +1472,7 @@ class _MusterilerEkraniState extends State<MusterilerEkrani> {
                   foregroundColor: AppColors.primaryDark,
                   child: Text(ad.isNotEmpty ? ad[0].toUpperCase() : '?'),
                 ),
-                title: Text(ad, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                title: Text(ad, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: AppColors.textPrimary)),
                 trailing: const Icon(Icons.chevron_right, color: Colors.grey),
                 onTap: () async {
                   await Navigator.push(
@@ -1784,21 +1784,21 @@ class _MusteriDetaySayfasiState extends State<MusteriDetaySayfasi> {
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     title: Text(
                       islem.kategori,
-                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: AppColors.textPrimary),
                     ),
                     subtitle: Padding(
                       padding: const EdgeInsets.only(top: 4.0),
                       child: Text(
                         tarihStr,
-                        style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                        style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
                       ),
                     ),
                     trailing: Text(
                       '${islem.tutar.toStringAsFixed(0)} ₺',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        color: AppColors.primaryDark,
+                        color: AppColors.success,
+                        fontSize: 15,
                       ),
                     ),
                     onTap: () => widget.onEdit(islem: islem),

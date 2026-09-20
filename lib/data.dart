@@ -5,6 +5,7 @@ List<Islem> islemler = [];
 List<String> kategoriler = [];
 Map<String, String> musteriTelefonlari = {}; // Key: lowercase customer name, Value: phone number
 Map<String, String> ajandaNotlari = {}; // Key: yyyy-MM-dd, Value: raw notepad text
+Map<String, dynamic> excelData = {}; // Key: yyyy-MM, Value: columns/rows
 
 // Default categories if no file exists
 final List<String> _defaultKategoriler = [
@@ -59,25 +60,113 @@ Future<void> loadData() async {
     } else {
       ajandaNotlari = {};
     }
+    
+    if (data.containsKey('excelData')) {
+      excelData = Map<String, dynamic>.from(data['excelData']);
+    } else {
+      excelData = {};
+    }
+    
+    syncIslemlerFromExcel();
   } catch (e) {
     // In case of error (e.g., total network failure on very first launch), load default data
     islemler = [];
     kategoriler = List.from(_defaultKategoriler);
     musteriTelefonlari = {};
     ajandaNotlari = {};
+    excelData = {};
   }
+}
+
+void syncIslemlerFromExcel() {
+  islemler.clear();
+  excelData.forEach((monthKey, data) {
+    var rows = data['rows'] as List?;
+    if (rows != null) {
+      for (var r in rows) {
+        if (r.length >= 4) {
+          String musteri = r[1].toString().trim();
+          String islemAd = r[2].toString().trim();
+          String tutarStr = r[3].toString().trim();
+          
+          if ((musteri.isNotEmpty || islemAd.isNotEmpty) && tutarStr.isNotEmpty) {
+            double tutar = double.tryParse(tutarStr) ?? 0;
+            String tarihStr = r[0].toString().trim();
+            
+            DateTime date = DateTime.now();
+            int year = DateTime.now().year;
+            int month = DateTime.now().month;
+            
+            try {
+              List<String> mk = monthKey.split('-');
+              year = int.parse(mk[0]);
+              month = int.parse(mk[1]);
+              date = DateTime(year, month, 1);
+            } catch (_) {}
+
+            if (tarihStr.isNotEmpty) {
+              try {
+                List<String> p = tarihStr.split(RegExp(r'[\.\/\-]'));
+                if (p.length >= 2) {
+                  int d = int.parse(p[0]);
+                  int m = int.parse(p[1]);
+                  int y = p.length == 3 ? int.parse(p[2]) : year;
+                  if (y < 100) y += 2000;
+                  date = DateTime(y, m, d);
+                } else if (p.length == 1) {
+                  int d = int.parse(p[0]);
+                  date = DateTime(year, month, d);
+                }
+              } catch (_) {}
+            }
+            
+            // Smartly match the typed category with existing official categories
+            String matchedCategory = islemAd.isEmpty ? 'Diğer' : islemAd;
+            bool categoryFound = false;
+            
+            if (islemAd.isNotEmpty) {
+              String lowerInput = islemAd.toLowerCase();
+              for (String cat in kategoriler) {
+                if (cat.toLowerCase().contains(lowerInput) || lowerInput.contains(cat.toLowerCase())) {
+                  matchedCategory = cat;
+                  categoryFound = true;
+                  break;
+                }
+              }
+              
+              // Auto-register brand new categories typed into the spreadsheet
+              if (!categoryFound && matchedCategory != 'Diğer') {
+                kategoriler.add(matchedCategory);
+              }
+            }
+
+            islemler.add(Islem(
+              id: DateTime.now().microsecondsSinceEpoch.toString(),
+              tarih: date,
+              musteriAdi: musteri.isEmpty ? 'Bilinmeyen' : musteri,
+              kategori: matchedCategory,
+              tutar: tutar,
+            ));
+          }
+        }
+      }
+    }
+  });
 }
 
 Future<void> saveData() async {
   try {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
+    
+    syncIslemlerFromExcel(); // Ensure customers are derived from Excel
 
     final data = {
       'kategoriler': kategoriler,
       'islemler': islemler.map((islem) => islem.toJson()).toList(),
       'musteriTelefonlari': musteriTelefonlari,
       'ajandaNotlari': ajandaNotlari,
+      'excelData': excelData,
     };
     await FirebaseFirestore.instance.collection('app_data').doc(user.uid).set(data);
   } catch (e) {
@@ -185,7 +274,7 @@ bool _isStopWord(String normWord) {
 
 /// Common Turkish first names — prevents auto-registering categories like "Ali Temizliği"
 bool _isCommonName(String normWord) {
-  const names = {
+  final names = {
     // Male names
     'ali', 'mehmet', 'ahmet', 'mustafa', 'hasan', 'huseyin', 'ibrahim',
     'ismail', 'yusuf', 'murat', 'omer', 'osman', 'kemal', 'cem', 'berk',

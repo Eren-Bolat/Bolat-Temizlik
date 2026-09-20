@@ -40,7 +40,7 @@ class DefaultFirebaseOptions {
     }
   }
 
-  static const FirebaseOptions web = FirebaseOptions(
+  static FirebaseOptions web = FirebaseOptions(
     apiKey: 'AIzaSyCwv30y1LuyMKOsY4nc17HJwqF8eCz2yu0',
     appId: '1:673906763317:web:7706b90af2d529a962f37c',
     messagingSenderId: '673906763317',
@@ -50,7 +50,7 @@ class DefaultFirebaseOptions {
     storageBucket: 'bolattemizlik.firebasestorage.app',
   );
 
-  static const FirebaseOptions android = FirebaseOptions(
+  static FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyBEAiyrFr5CpsGqyhkWzW7zNiOqEFfjHKs',
     appId: '1:673906763317:android:e10402f3c7e2c2ef62f37c',
     messagingSenderId: '673906763317',
@@ -59,7 +59,7 @@ class DefaultFirebaseOptions {
     storageBucket: 'bolattemizlik.firebasestorage.app',
   );
 
-  static const FirebaseOptions ios = FirebaseOptions(
+  static FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyAGCbLAJ9JiQ64kll_IHzT66I-N2JBA-CU',
     appId: '1:673906763317:ios:51f08994726ffd0962f37c',
     messagingSenderId: '673906763317',
@@ -69,7 +69,7 @@ class DefaultFirebaseOptions {
     iosBundleId: 'com.example.temizlikApp',
   );
 
-  static const FirebaseOptions macos = FirebaseOptions(
+  static FirebaseOptions macos = FirebaseOptions(
     apiKey: 'AIzaSyAGCbLAJ9JiQ64kll_IHzT66I-N2JBA-CU',
     appId: '1:673906763317:ios:51f08994726ffd0962f37c',
     messagingSenderId: '673906763317',
@@ -79,7 +79,7 @@ class DefaultFirebaseOptions {
     iosBundleId: 'com.example.temizlikApp',
   );
 
-  static const FirebaseOptions windows = FirebaseOptions(
+  static FirebaseOptions windows = FirebaseOptions(
     apiKey: 'AIzaSyCwv30y1LuyMKOsY4nc17HJwqF8eCz2yu0',
     appId: '1:673906763317:web:c662ab5a5a395b0f62f37c',
     messagingSenderId: '673906763317',

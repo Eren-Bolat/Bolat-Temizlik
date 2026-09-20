@@ -10,6 +10,8 @@ import 'login_page.dart';
 import 'kategori_yonetim.dart';
 import 'screens.dart';
 import 'theme.dart';
+import 'muhasebe_ekrani.dart';
+import 'ajanda_ekrani.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,30 +27,33 @@ class TemizlikApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Bolat Temizlik',
-      debugShowCheckedModeBanner: false,
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: const [
-        Locale('tr', 'TR'),
-      ],
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: AppColors.primaryDark,
-          brightness: Brightness.light,
-        ),
-        useMaterial3: true,
-        scaffoldBackgroundColor: AppColors.background,
-        appBarTheme: const AppBarTheme(
-          backgroundColor: AppColors.primaryDark,
-          foregroundColor: Colors.white,
+    return ValueListenableBuilder<bool>(
+      valueListenable: AppColors.isDarkMode,
+      builder: (context, isDark, child) {
+        return MaterialApp(
+          title: 'Bolat Temizlik',
+          debugShowCheckedModeBanner: false,
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: const [
+            Locale('tr', 'TR'),
+          ],
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: AppColors.primaryDark,
+              brightness: isDark ? Brightness.dark : Brightness.light,
+            ),
+            useMaterial3: true,
+            scaffoldBackgroundColor: AppColors.background,
+            appBarTheme: AppBarTheme(
+              backgroundColor: AppColors.primaryDark,
+              foregroundColor: Colors.white,
           elevation: 0,
           centerTitle: false,
-          titleTextStyle: TextStyle(
+          titleTextStyle: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w600,
             color: Colors.white,
@@ -57,6 +62,8 @@ class TemizlikApp extends StatelessWidget {
         dividerColor: AppColors.border,
       ),
       home: const AuthWrapper(),
+    );
+      },
     );
   }
 }
@@ -70,7 +77,7 @@ class AuthWrapper extends StatelessWidget {
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
+          return Scaffold(
             backgroundColor: AppColors.background,
             body: Center(child: CircularProgressIndicator(color: AppColors.primaryLight)),
           );
@@ -82,7 +89,7 @@ class AuthWrapper extends StatelessWidget {
             future: loadData(),
             builder: (context, dataSnapshot) {
               if (dataSnapshot.connectionState == ConnectionState.waiting) {
-                return const Scaffold(
+                return Scaffold(
                   backgroundColor: AppColors.background,
                   body: Center(child: CircularProgressIndicator(color: AppColors.primaryLight)),
                 );
@@ -191,15 +198,16 @@ class _AnaSayfaState extends State<AnaSayfa> {
           onDataChanged: () => setState(() {}),
         );
       case 1:
-        return KategorikOzetEkrani(
-            aramaMetni: _aramaMetni,
-            filtreTarihi: _filtreTarihi,
-            onEdit: _islemDuzenle);
+        return MuhasebeEkrani(
+          aramaMetni: _aramaMetni,
+          filtreTarihi: _filtreTarihi,
+        );
       case 2:
-        return OzetEkrani(
-            aramaMetni: _aramaMetni,
-            filtreTarihi: _filtreTarihi,
-            onEdit: _islemDuzenle);
+        return MusterilerEkrani(
+          aramaMetni: _aramaMetni,
+          filtreTarihi: _filtreTarihi,
+          onEdit: _islemDuzenle,
+        );
       default:
         return const SizedBox();
     }
@@ -259,7 +267,7 @@ class _AnaSayfaState extends State<AnaSayfa> {
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Tarih'),
                     subtitle: Text(DateFormat('dd MMMM yyyy', 'tr_TR').format(seciliTarih)),
-                    trailing: const Icon(Icons.calendar_today, color: AppColors.primary),
+                    trailing: Icon(Icons.calendar_today, color: AppColors.primary),
                     onTap: () async {
                       DateTime? picked = await showDatePicker(
                         context: context,
@@ -302,7 +310,7 @@ class _AnaSayfaState extends State<AnaSayfa> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Algılanan Kayıtlar:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.primaryDark)),
+                          Text('Algılanan Kayıtlar:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.primaryDark)),
                           const SizedBox(height: 8),
                           ...onizlemeListesi.map((entry) => Padding(
                             padding: const EdgeInsets.only(bottom: 4),
@@ -314,7 +322,7 @@ class _AnaSayfaState extends State<AnaSayfa> {
                                       style: const TextStyle(fontSize: 13),
                                     ),
                                 ),
-                                Text('${entry.tutar.toStringAsFixed(0)} ₺', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.success)),
+                                Text('${entry.tutar.toStringAsFixed(0)} ₺', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.success)),
                               ],
                             ),
                           )),
@@ -420,6 +428,17 @@ class _AnaSayfaState extends State<AnaSayfa> {
               });
             },
           ),
+          IconButton(
+            icon: ValueListenableBuilder<bool>(
+              valueListenable: AppColors.isDarkMode,
+              builder: (context, isDark, _) {
+                return Icon(isDark ? Icons.light_mode : Icons.dark_mode, color: Colors.white);
+              },
+            ),
+            onPressed: () {
+              AppColors.isDarkMode.value = !AppColors.isDarkMode.value;
+            },
+          ),
           PopupMenuButton<String>(
             onSelected: (value) async {
               if (value == 'kategoriler') {
@@ -453,24 +472,24 @@ class _AnaSayfaState extends State<AnaSayfa> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _seciliSekme,
         onDestinationSelected: (index) => setState(() => _seciliSekme = index),
-        backgroundColor: Colors.white,
-        indicatorColor: AppColors.primaryDark.withValues(alpha: 0.08),
+        backgroundColor: AppColors.surface,
+        indicatorColor: AppColors.primary.withValues(alpha: 0.2),
         elevation: 1,
         height: 64,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        destinations: const [
+        destinations: [
           NavigationDestination(
-              icon: Icon(Icons.view_agenda_outlined),
-              selectedIcon: Icon(Icons.view_agenda, color: AppColors.primaryDark),
+              icon: Icon(Icons.view_agenda_outlined, color: AppColors.textSecondary),
+              selectedIcon: Icon(Icons.view_agenda, color: AppColors.primaryLight),
               label: 'Ajanda'),
           NavigationDestination(
-              icon: Icon(Icons.table_chart_outlined),
-              selectedIcon: Icon(Icons.table_chart, color: AppColors.primaryDark),
+              icon: Icon(Icons.table_chart_outlined, color: AppColors.textSecondary),
+              selectedIcon: Icon(Icons.table_chart, color: AppColors.primaryLight),
               label: 'Muhasebe'),
           NavigationDestination(
-              icon: Icon(Icons.pie_chart_outline),
-              selectedIcon: Icon(Icons.pie_chart, color: AppColors.primaryDark),
-              label: 'Özet'),
+              icon: Icon(Icons.people_outline, color: AppColors.textSecondary),
+              selectedIcon: Icon(Icons.people, color: AppColors.primaryLight),
+              label: 'Müşteriler'),
         ],
       ),
     );

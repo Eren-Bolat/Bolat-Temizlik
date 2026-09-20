@@ -29,7 +29,7 @@ class _KategoriYonetimSayfasiState extends State<KategoriYonetimSayfasi> {
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: AppColors.primaryDark, width: 2),
+                borderSide: BorderSide(color: AppColors.primaryDark, width: 2),
               ),
             ),
           ),
@@ -173,7 +173,7 @@ class _KategoriYonetimSayfasiState extends State<KategoriYonetimSayfasi> {
                         style: const TextStyle(
                             fontWeight: FontWeight.w500, fontSize: 15)),
                     subtitle: Text('$count kayıt',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 12, color: AppColors.textSecondary)),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,

@@ -168,7 +168,7 @@ class _LoginPageState extends State<LoginPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Logo or App Name
-              const Icon(
+              Icon(
                 Icons.cleaning_services_rounded,
                 size: 80,
                 color: AppColors.primaryLight,
@@ -286,7 +286,7 @@ class _LoginPageState extends State<LoginPage> {
               if (_isLogin)
                 TextButton(
                   onPressed: _isLoading ? null : _resetPassword,
-                  child: const Text(
+                  child: Text(
                     'Şifremi Unuttum',
                     style: TextStyle(
                       color: AppColors.primaryLight,
